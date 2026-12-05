@@ -6,13 +6,13 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ENV } from '@/src/config/env';
-import { getAuthTokens, saveAuthTokens, clearAuthTokens } from '@/src/storage/authStorage';
+import { getAuthTokens, saveAuthTokens } from '@/src/storage/authStorage';
 import { updateTokens, logOut } from '@/src/store/slices/authSlice';
 import { selectAuthToken, selectIsLoggedIn } from '@/src/store/selectors/authSelectors';
 import type { RootState } from '@/src/store';
 import type { RefreshResponse } from '@/src/types/api/auth.types';
 
-type InitStatus = 'idle' | 'initializing' | 'ready' | 'unauthenticated';
+type InitStatus = 'idle' | 'initializing' | 'ready' | 'unauthenticated' | 'offline';
 
 export const useAuthInitialization = () => {
   const dispatch = useDispatch();
@@ -20,6 +20,7 @@ export const useAuthInitialization = () => {
   const isLoggedIn = useSelector(selectIsLoggedIn);
   const userId = useSelector((state: RootState) => state.auth.user?.id);
   const [status, setStatus] = useState<InitStatus>('idle');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -59,15 +60,14 @@ export const useAuthInitialization = () => {
           body: JSON.stringify({}),
         });
 
-        if (!response.ok) {
-          // Refresh failed - log out
-          await clearAuthTokens();
+        // Only a rejected refresh token ends the session; no answer, a 5xx or a captive portal keeps it
+        if (response.status === 401) {
           dispatch(logOut());
           setStatus('unauthenticated');
           return;
         }
 
-        const data = await response.json();
+        const data = response.ok ? await response.json() : null;
         const session = data?.data?.session as RefreshResponse | undefined;
         const newAccessToken = session?.access;
         const newRefreshToken = session?.refresh;
@@ -87,25 +87,22 @@ export const useAuthInitialization = () => {
 
           setStatus('ready');
         } else {
-          // Invalid response - log out
-          await clearAuthTokens();
-          dispatch(logOut());
-          setStatus('unauthenticated');
+          setStatus('offline');
         }
       } catch (error) {
         console.error('[useAuthInitialization] Error:', error);
-        await clearAuthTokens();
-        dispatch(logOut());
-        setStatus('unauthenticated');
+        setStatus('offline');
       }
     };
 
     initializeAuth();
-  }, [token, isLoggedIn, userId, dispatch]);
+  }, [token, isLoggedIn, userId, dispatch, attempt]);
 
   return {
     isInitializing: status === 'idle' || status === 'initializing',
     isAuthenticated: status === 'ready',
     isUnauthenticated: status === 'unauthenticated',
+    isOffline: status === 'offline',
+    retry: () => setAttempt((n) => n + 1),
   };
 };

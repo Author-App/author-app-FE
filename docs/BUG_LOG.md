@@ -574,6 +574,15 @@ _(not yet verified on device)_
 
 ---
 
+### 6.8 Opening the app offline logged the user out
+_(not yet verified on device)_
+
+- **Symptom.** Opening the app with no internet landed on onboarding. The user had to log in again, and their saved book pages were gone.
+- **Cause.** The access token is not saved between launches, so every cold start refreshes it first. `useAuthInitialization` logged out on any failure: no answer, a 5xx, or a captive portal page that is not JSON. `baseQuery`'s refresh did the same. `logOut` also clears the keychain and the saved pages (6.6, 9.5).
+- **Fix.** Only a `401` from `/auth/refresh` logs out (`src/hooks/useAuthInitialization.ts`, `src/store/api/baseQuery.ts`). Anything else keeps the session and shows "You're offline" with Retry (`app/index.tsx`). The backend now returns 401, not 500, for an expired refresh token, or that user would be stuck on the offline screen.
+- **Say it.** "No answer is not the same as a rejection. Only the server saying no to the refresh token should end a session. Everything else keeps the user signed in and lets them retry."
+- **Term.** Transport error versus auth error. Captive portal.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

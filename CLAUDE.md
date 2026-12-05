@@ -53,6 +53,35 @@ English is not his first language.
 
 Code is faster for him than prose. Include a snippet whenever it makes the idea concrete. Do not explain the snippet afterwards unless asked. One comment line above anything genuinely non-obvious.
 
+## Coding style
+
+- Keep it simple. Do not build for a future that has not arrived yet.
+- Smallest change that works. Do not refactor what was not asked for.
+- Reuse what already exists in the repo before writing anything new.
+- Prefer the platform's or framework's built-in way over a new library. No new dependency without saying why.
+- Match the file you are editing: naming, structure, comment density.
+- Fix the root cause, not the one screen that showed the bug.
+- Name a function after what it does, readable without opening it. When two functions differ subtly, make their names differ obviously.
+- A component file stops at about 200 lines. Split where a piece has its own name, its own reason to change, or is used twice. Not on line count alone.
+- Pull a piece out the moment it is used twice, not the third time.
+- Delete the thing you replaced. No commented-out blocks, no orphan files.
+
+### Comments
+
+- **The default is no comment.** Most code does not need one.
+- **One line.** Two only if the reason truly needs it. A block of four or more lines is explaining instead of writing clearer code: cut it, or put it in the commit message.
+- Comment the **why**, never the what. If the code already says it, the comment is noise.
+- A comment earns its place for something complicated, or a decision the code cannot explain: a workaround, a non-obvious rule, a deliberate shortcut, a value that looks wrong but is not.
+- No JSDoc header that restates the function name. No trailing comment on every option. No `{/* Header */}` labels in JSX.
+- Older files have long comments. Do not copy that style into new code.
+
+### Commits and pull requests
+
+- Conventional commits (`feat:`, `fix:`, `chore:`, `test:`). The PR title uses the same format.
+- One-line commit message. Add a body only when the why is not obvious, as two or three short bullets.
+- No `Co-Authored-By` line and no mention of Claude, in commits or PRs.
+- No double hyphens (`--`) in commit messages, PR titles or descriptions. Flags inside code blocks are fine.
+
 ## The process, every single time
 
 Never write a test file before walking through this with him.
@@ -109,7 +138,7 @@ Do not re-argue these.
 
 **Stack:** Expo SDK 57, React Native 0.86, React 19.2, Reanimated 4.5, RNTL 13.3, pnpm, Redux Toolkit with RTK Query, Expo Router, Tamagui, Stripe, Sentry.
 
-**Tests that exist:** 22 Jest suites, 225 tests, plus 1 Detox E2E test on a separate runner.
+**Tests that exist:** 24 Jest suites, 232 tests, plus 1 Detox E2E test on a separate runner.
 
 | File | Kind | State |
 |---|---|---|
@@ -133,6 +162,8 @@ Do not re-argue these.
 | `src/components/core/layout/__tests__/layout.test.ts` | unit | Good. Size-class boundaries (660/661, 1023/1024) and real devices; `columns()` against the design's cover counts, an exact-fit row (catches a missing `+ gap`) and the never-zero guard. |
 | `src/library/hooks/__tests__/useLibraryData.test.tsx` | hook | Good. A `tab` route param picks the filter, also while Library stays mounted, and the same "See all" twice still switches back after a manual chip change (BUG_LOG 8.4). Fake `expo-router` whose `setParams` really changes the params. |
 | `src/store/__tests__/resetCacheOnLogout.test.ts` | unit, real store | Good. Logout forces the next home request to the network (BUG_LOG 6.6); a token refresh keeps the cache. Logout also removes saved book pages and links and keeps every other key (BUG_LOG 9.5), read through the library's in-memory AsyncStorage mock with `waitFor`, because the listener is async. Only `fetch` faked. |
+| `src/hooks/__tests__/useAuthInitialization.test.tsx` | hook, real store | Good. A cold start offline, a 5xx or a captive portal page keeps the session and the keychain and shows offline; only a 401 logs out; Retry signs in once the network is back (BUG_LOG 6.8). Only `fetch` faked, `expo-secure-store` from the global mock. |
+| `src/store/api/__tests__/baseQuery.test.ts` | unit, real store | Good. A 401 whose token refresh gets no answer keeps the session; a refresh rejected with 401 logs out (BUG_LOG 6.8). |
 | `src/__tests__/smoke.test.tsx` | component | One test. Proves the render pipeline works. |
 | `e2e/login.test.js` | E2E, Detox | Good. Real Release build on a simulator, real backend, real account. Onboarding to login to home. |
 | `src/storage/__tests__/authStorage.test.ts` | unit | **Weak. Needs rewriting.** It mocks `../secureStorage`, which is his own code. Its "lifecycle" test tells a mock to return null then checks it returned null. Needs a fake store that actually holds state, with `expo-secure-store` as the only mock. |
@@ -285,6 +316,16 @@ He liked this shape. Keep it.
 - Only the elements the login flow touches carry a `testID`: `onboarding-login`, `login-email`, `login-password`, `home-screen`, `tab-*`. Add one only when an E2E actually needs it. Never add a `testID` to route around a missing accessibility label in a component test.
 
 ## Next targets, in order
+
+### Offline and poor connectivity work
+
+All of it goes on one branch, `fix/offline-and-poor-connectivity`. Commit after each fix and push. No PR until the whole list is done.
+
+After each fix, add a short summary below: 5 or 6 lines of simple English, what the bug was and what changed.
+
+- **P0.1 Offline startup no longer logs out.** Opening the app with no internet sent the user to onboarding and wiped their keychain and saved book pages. Now only a 401 from `/auth/refresh` logs out. No answer, a 5xx or a captive portal page shows "You're offline" with Retry instead. The same rule applies to the token refresh in `baseQuery`. Needs the backend PR that returns 401 for an expired refresh token. BUG_LOG 6.8.
+
+Offline and poor connectivity, P0 first: (P0.2) a request timeout in `baseQuery`, with downloads kept on their own limit; (P0.3) the audiobook download writes to a temp file and checks for 200, like the e-book. Then P1: retry GETs only, NetInfo with `refetchOnReconnect`, open downloaded books without the API, block Pay offline. P2: persist chosen feeds to disk.
 
 1. The push token is POSTed on every app open, with no comparison against the last one sent. A write on every launch for a value that almost never changes.
 2. Rewrite `authStorage.test.ts` against the real boundary.

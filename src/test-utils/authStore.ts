@@ -1,15 +1,16 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { authApi } from '@/src/store/api/authApi';
 import { userApi } from '@/src/store/api/userApi';
-import authSlice from '@/src/store/slices/authSlice';
+import authSlice, { type AuthState } from '@/src/store/slices/authSlice';
 
 /**
  * A real store with the slices the login path touches: the auth and user API
  * caches, plus the auth slice that prepareHeaders reads the token from.
  * Fresh per test, so one test's cache never reaches the next.
  */
-export const makeAuthStore = () =>
+export const makeAuthStore = (auth?: AuthState) =>
   configureStore({
+    preloadedState: auth && { auth },
     reducer: {
       auth: authSlice,
       [authApi.reducerPath]: authApi.reducer,

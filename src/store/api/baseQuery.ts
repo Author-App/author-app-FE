@@ -68,6 +68,8 @@ async function performTokenRefresh(
 
 
   if (refreshResult?.error) {
+    // Only a rejected refresh token ends the session; offline or a 5xx keeps it for the next try
+    if (refreshResult.error.status !== 401) return false;
     api.dispatch(logOut());
     Toast.show({
       type: 'error',
