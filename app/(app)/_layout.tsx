@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Stack } from 'expo-router';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   NotificationPermissionSheet,
 } from '@/src/notifications';
@@ -48,20 +49,22 @@ export default function AppLayout() {
   // One probe over every signed-in screen: tabs and pushed screens alike
   return (
     <PerfProbe id="app">
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: BG_PAGE },
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        {/* One instance per route and id: a fast double tap would otherwise push the same screen twice */}
-        {SINGULAR_SCREENS.map((name) => (
-          <Stack.Screen key={name} name={name} dangerouslySingular />
-        ))}
-      </Stack>
-
       <OfflineBanner />
+      {/* Measures its own insets: under the banner the top inset is 0, so screens leave no status bar gap */}
+      <SafeAreaProvider style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: BG_PAGE },
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* One instance per route and id: a fast double tap would otherwise push the same screen twice */}
+          {SINGULAR_SCREENS.map((name) => (
+            <Stack.Screen key={name} name={name} dangerouslySingular />
+          ))}
+        </Stack>
+      </SafeAreaProvider>
 
       {/* Launch message for the emails listed in the backend's welcome_banner config */}
       <WelcomeModal visible={showWelcomeBanner && !hasSeenWelcome} onDismiss={handleDismissWelcome} />

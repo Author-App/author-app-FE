@@ -1,10 +1,19 @@
-type NetworkListener = (state: { isInternetReachable: boolean | null }) => void;
+type NetworkState = { isInternetReachable: boolean | null };
+type NetworkListener = (state: NetworkState) => void;
 
 const listeners = new Set<NetworkListener>();
+let current: NetworkState = { isInternetReachable: true };
 
 // Stand-in for expo-network: a test changes the connection, every listener hears it
 export const network = {
-  change: (isInternetReachable: boolean | null) => listeners.forEach((listener) => listener({ isInternetReachable })),
+  change: (isInternetReachable: boolean | null) => {
+    current = { isInternetReachable };
+    listeners.forEach((listener) => listener(current));
+  },
+  // The connection changes but no event fires, as on the iOS simulator after reconnecting
+  changeWithoutEvent: (isInternetReachable: boolean | null) => {
+    current = { isInternetReachable };
+  },
 };
 
 export const fakeExpoNetwork = {
@@ -12,4 +21,5 @@ export const fakeExpoNetwork = {
     listeners.add(listener);
     return { remove: () => listeners.delete(listener) };
   },
+  getNetworkStateAsync: async () => current,
 };

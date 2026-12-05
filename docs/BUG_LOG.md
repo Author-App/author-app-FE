@@ -624,7 +624,7 @@ _(not yet verified on device)_
 
 - **Symptom.** After a connection drop, Home, Library and Explore stayed on their error until the user tapped Retry. Nothing on screen said the phone was offline.
 - **Cause.** RTK Query's `refetchOnReconnect` needs `setupListeners`, and its default listener uses the browser's `online` event. React Native has no `window`, so it never fired, and no app had called `setupListeners` anyway.
-- **Fix.** `expo-network` (Expo's own module) feeds RTK Query through our own listener (`src/store/listenToNetwork.ts`). Only `isInternetReachable === false` counts as offline, because iOS reports `null` before its first check; a Wi-Fi to cellular switch does not refetch. The five content APIs set `refetchOnReconnect`. `OfflineBanner` in `app/(app)/_layout.tsx` reads RTK Query's own `online` flag, so the banner and the refetch never disagree.
+- **Fix.** `expo-network` (Expo's own module) feeds RTK Query through our own listener (`src/store/listenToNetwork.ts`). Only `isInternetReachable === false` counts as offline, because iOS reports `null` before its first check; a Wi-Fi to cellular switch does not refetch. The five content APIs set `refetchOnReconnect`. `OfflineBanner` in `app/(app)/_layout.tsx` (a full-width strip since 6.14) reads RTK Query's own `online` flag, so the banner and the refetch never disagree.
 - **Say it.** "React Native has no browser online event, so I connected the OS network listener to RTK Query myself. Only a real change of state refetches, so a network switch does not hit every endpoint, and the banner reads the same flag the refetch uses."
 - **Term.** Reconnect refetch. Single source of truth.
 
@@ -636,6 +636,15 @@ _(not yet verified on device)_
 - **Fix.** `useIsOnline()` (`src/hooks/useIsOnline.ts`) reads RTK Query's `online` flag. Checkout skips the quote while offline and requests it again when the connection returns; `canPay` needs `isOnline`, and the label says "You're offline". Book detail disables Buy offline and guards the press, because RNTL still fires `onPress` on a disabled `NeonButton`. Read Now and print Order still work offline. No card could be charged offline before either: the order is created on the server first.
 - **Say it.** "Offline payment was already safe, because the server creates the order first. The bug was honesty: the button blamed the user's address. I put the network into the Pay rule and re-quoted on reconnect, and I kept reading downloaded books available."
 - **Term.** Graceful degradation.
+
+### 6.14 The offline banner stayed after the connection came back
+_Seen on the iOS simulator. Fix not yet verified there._
+
+- **Symptom.** After Wi-Fi came back, "You're offline" stayed on screen and checkout's Pay still said "You're offline". Only a restart of the app cleared it.
+- **Cause.** `expo-network` uses Apple's `NWPathMonitor`. It reported going offline but never reported the connection coming back, so RTK Query's `online` flag stayed `false`, and everything that reads it stayed offline too.
+- **Fix.** While offline, `listenToNetwork` asks `getNetworkStateAsync()` every 5 s (`OFFLINE_RECHECK_MS`). That starts a fresh monitor, which reports the real state. The timer stops as soon as the phone is back online, so it costs nothing online. The banner also became a full-width strip in the layout (product decision); a nested `SafeAreaProvider` under it gives screens a top inset of 0, so there is no gap.
+- **Say it.** "Never trust one source of 'we're back online'. The OS listener missed the reconnect, so while offline I ask again on a timer, and the timer only runs while offline."
+- **Term.** Missed event. Polling fallback.
 
 ## 7. Accessibility
 

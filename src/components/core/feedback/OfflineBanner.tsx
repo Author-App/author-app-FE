@@ -1,10 +1,10 @@
-import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { XStack } from 'tamagui';
 
 import UText from '@/src/components/core/text/uText';
 import { useIsOnline } from '@/src/hooks/useIsOnline';
 
+/** Full-width strip under the status bar. It sits in the layout, so it pushes the screen down. */
 export default function OfflineBanner() {
   const isOnline = useIsOnline();
   const { top } = useSafeAreaInsets();
@@ -12,26 +12,20 @@ export default function OfflineBanner() {
   if (isOnline) return null;
 
   return (
-    <XStack style={[styles.host, { top: top + 8 }]} pointerEvents="none">
-      <XStack
-        px={14}
-        py={6}
-        br={999}
-        borderWidth={1}
-        bg="rgba(45,10,10,0.85)"
-        borderColor="rgba(255,60,60,0.35)"
-        accessible
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-      >
-        <UText variant="body-s" color="$textPrimary">
-          You're offline
-        </UText>
-      </XStack>
+    <XStack
+      pt={top}
+      pb={6}
+      jc="center"
+      bg="#2D0A0A"
+      borderBottomWidth={1}
+      borderBottomColor="rgba(255,60,60,0.35)"
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <UText variant="body-s" color="$textPrimary">
+        You're offline
+      </UText>
     </XStack>
   );
 }
-
-const styles = StyleSheet.create({
-  host: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-});

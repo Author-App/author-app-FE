@@ -1,6 +1,6 @@
 import { setupListeners } from '@reduxjs/toolkit/query';
-import { waitFor } from '@testing-library/react-native';
-import { listenToNetwork } from '../listenToNetwork';
+import { act, waitFor } from '@testing-library/react-native';
+import { listenToNetwork, OFFLINE_RECHECK_MS } from '../listenToNetwork';
 import { homeApi } from '@/src/store/api/homeApi';
 import { buildHomeFeed } from '@/src/test-utils/homeFeed.fixture';
 import { makeHomeStore, mockFetchJson, type HomeStore } from '@/src/test-utils/homeStore';
@@ -54,5 +54,36 @@ describe('refetch when the network comes back', () => {
     network.change(null);
 
     expect(store.getState().homeApi.config.online).toBe(true);
+  });
+});
+
+describe('a reconnect the phone never reports', () => {
+  let store: HomeStore;
+  let stopListening: () => void;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    store = makeHomeStore();
+    stopListening = setupListeners(store.dispatch, listenToNetwork);
+    network.change(false);
+    network.changeWithoutEvent(true);
+  });
+
+  afterEach(() => {
+    stopListening();
+    network.change(true);
+    jest.useRealTimers();
+  });
+
+  it('notices the connection is back at the next check', async () => {
+    await act(() => jest.advanceTimersByTimeAsync(OFFLINE_RECHECK_MS));
+
+    expect(store.getState().homeApi.config.online).toBe(true);
+  });
+
+  it('does not notice before the check', async () => {
+    await act(() => jest.advanceTimersByTimeAsync(OFFLINE_RECHECK_MS - 1));
+
+    expect(store.getState().homeApi.config.online).toBe(false);
   });
 });
