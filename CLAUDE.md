@@ -323,6 +323,8 @@ He liked this shape. Keep it.
 
 ### Offline and poor connectivity work
 
+The plan, the rules and the persisted cache design (which endpoints, why, versioning) live in `docs/OFFLINE.md`. Keep it current with each step.
+
 All of it goes on one branch, `fix/offline-and-poor-connectivity`. Commit after each fix and push. No PR until the whole list is done.
 
 After each fix, add a short summary below: 5 or 6 lines of simple English, what the bug was and what changed.
