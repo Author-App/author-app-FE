@@ -17,14 +17,11 @@ describe('Login', () => {
   });
 
   it('takes a real account from the launch screen to the home feed', async () => {
+    // Onboarding, Login and Home all loop animations forever, so the app is never idle.
+    await device.disableSynchronization();
+
     await waitFor(element(by.id('onboarding-login'))).toBeVisible().withTimeout(30000);
     await element(by.id('onboarding-login')).tap();
-
-    // From Login on, the app never reports itself idle: the NeonButton scan and
-    // the wordmark glitch loop forever, then the hero banner rotates on a
-    // setInterval and the skeletons shimmer. Detox waits for idle before every
-    // match, so it must stop waiting here or each waitFor times out.
-    await device.disableSynchronization();
 
     await waitFor(element(by.id('login-email'))).toBeVisible().withTimeout(10000);
     await element(by.id('login-email')).typeText(EMAIL);

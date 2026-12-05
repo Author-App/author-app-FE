@@ -770,6 +770,14 @@ _(not yet verified on device)_
 - **Say it.** "Detox waits until the app is idle before it looks for anything. We added an animation that never stops, so idle never came. The screen was right and the test was blind. I turned synchronisation off from the first screen with a loop, and kept explicit waits on every step."
 - **Term.** Detox synchronisation. Idle detection.
 
+### 9.7 The E2E still failed after 9.6, one screen earlier, and some runs never reached the test
+
+- **Symptom.** After 9.6 the nightly run still failed on `TOBEVISIBLE WITH MATCHER(id == "login-email") TIMEOUT(10s)`. Other nights the run showed as "cancelled", with no test output at all.
+- **Cause.** Two problems. First, the onboarding screen runs the same endless loops as Login (`loopGlitch` on the wordmark, the `NeonButton` scan). 9.6 turned synchronisation off after the onboarding tap, so the tap itself still waited for an idle that never came. The log said `The app is busy with the following tasks: Run loop "Main Run Loop" is awake`. Second, the Release build takes 38 to 47 minutes and the simulator boot 4 to 6, so the job hit `timeout-minutes: 60` before the test ran. GitHub shows a timeout as "cancelled", not "failed".
+- **Fix.** `device.disableSynchronization()` is now the first line of the test, before any match or tap. Every step already has an explicit `waitFor`. The job timeout is 90 minutes. _(not yet verified in CI)_
+- **Say it.** "Turning synchronisation off fixed one screen, but the screen before it had the same endless animation. I moved the switch to the first step instead of chasing it screen by screen. Separately, some runs looked cancelled. That was the job timeout: the build alone took most of the hour."
+- **Term.** Detox synchronisation. Job timeout (`timeout-minutes`).
+
 ---
 
 ## 10. Toolchain upgrades (Xcode 27, Expo SDK 55)
