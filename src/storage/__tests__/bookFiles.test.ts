@@ -1,4 +1,4 @@
-import { dropUnverifiedAudiobooks } from '../audiobookCache';
+import { dropUnverifiedAudiobooks } from '../bookFiles';
 import { disk } from '@/src/test-utils/fakeFileSystem';
 
 jest.mock('expo-file-system/legacy', () => require('@/src/test-utils/fakeFileSystem').fakeFileSystem);

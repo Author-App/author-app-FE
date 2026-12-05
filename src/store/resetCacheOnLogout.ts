@@ -12,6 +12,7 @@ import { pushTokenApi } from './api/pushTokenApi';
 import { bugReportApi } from './api/bugReportApi';
 import { logOut } from './slices/authSlice';
 import { clearAllBookStorage } from '@/src/storage/bookProgress';
+import { deleteDownloadedBooks } from '@/src/storage/bookFiles';
 
 const APIS = [authApi, homeApi, exploreApi, mediaApi, userApi, libraryApi, ordersApi, printApi, pushTokenApi, bugReportApi];
 
@@ -23,6 +24,6 @@ resetCacheOnLogout.startListening({
   actionCreator: logOut,
   effect: async (_, { dispatch }) => {
     APIS.forEach((api) => dispatch(api.util.resetApiState()));
-    await clearAllBookStorage();
+    await Promise.all([clearAllBookStorage(), deleteDownloadedBooks()]);
   },
 });

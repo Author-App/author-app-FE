@@ -13,7 +13,7 @@ import FontProvider from '@/src/components/providers/fontProvider';
 import { AppStripeProvider } from '@/src/components/providers/appStripeProvider';
 import { OTAUpdateTracker } from '@/src/components/providers/OTAUpdateTracker';
 import { ToastHost } from '@/src/components/core/toast/toast';
-import { dropUnverifiedAudiobooks } from '@/src/audiobookPlayer/audiobookCache';
+import { dropUnverifiedAudiobooks } from '@/src/storage/bookFiles';
 import { NotificationDeepLinkHandler } from '@/src/notifications';
 import {
   initSentry,

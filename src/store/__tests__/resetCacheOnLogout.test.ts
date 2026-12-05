@@ -6,6 +6,9 @@ import { homeApi } from '@/src/store/api/homeApi';
 import authSlice, { logOut, updateTokens } from '@/src/store/slices/authSlice';
 import { buildHomeFeed } from '@/src/test-utils/homeFeed.fixture';
 import { mockFetchJson } from '@/src/test-utils/homeStore';
+import { disk } from '@/src/test-utils/fakeFileSystem';
+
+jest.mock('expo-file-system/legacy', () => require('@/src/test-utils/fakeFileSystem').fakeFileSystem);
 
 const makeStore = () =>
   configureStore({
@@ -64,9 +67,16 @@ describe('book storage on logout', () => {
       ['@app/lastUpdateId', 'update-1'],
       ['persist:author_app_v2', '{}'],
     ]);
+    disk.set('file:///docs/books/book-1.pdf', '%PDF');
+    disk.set('file:///docs/audiobooks-v2/book-2.mp3', 'ID3');
+    disk.set('file:///docs/avatar.jpg', 'JPEG');
     makeStore().dispatch(logOut());
     // The cleanup is async, so wait until it has run before asserting
     await waitFor(async () => expect(await AsyncStorage.getItem(PAGE_KEY)).toBeNull());
+  });
+
+  it('deletes the last account’s downloaded e-books and audiobooks', () => {
+    expect([...disk.keys()]).toEqual(['file:///docs/avatar.jpg']);
   });
 
   it('forgets the last account’s reading page', async () => {

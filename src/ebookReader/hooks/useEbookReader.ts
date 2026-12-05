@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { downloadFile } from '@/src/utils/downloadFile';
+import { ebookPath } from '@/src/storage/bookFiles';
 
 import { useLazyGetBookDetailQuery, useUpdateEbookProgressMutation } from '@/src/store/api/libraryApi';
 import type { BookResponse } from '@/src/types/api/library.types';
@@ -16,10 +17,7 @@ import {
 } from '@/src/storage/bookProgress';
 import type { ReaderStatus, ReadingProgress, ReaderBookInfo } from '../types/ebookReader.types';
 
-const PDF_CACHE_DIR = `${FileSystem.documentDirectory}books/`;
 const MIN_VALID_FILE_SIZE = 1000; // bytes
-
-const pdfPath = (bookId: string) => `${PDF_CACHE_DIR}${bookId}.pdf`;
 
 export function useEbookReader({ bookId }: { bookId: string | undefined }) {
   const router = useRouter();
@@ -85,7 +83,7 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
           localUpdatedAt.current = localProgress.updatedAt ?? 0;
         }
 
-        const fileUri = pdfPath(bookId);
+        const fileUri = ebookPath(bookId);
         const fileInfo = await FileSystem.getInfoAsync(fileUri);
         const pdfExists = fileInfo.exists && (fileInfo.size ?? 0) > MIN_VALID_FILE_SIZE;
         const cachedUrl = await getCachedSignedUrl(bookId);
@@ -189,7 +187,7 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
     (error: object) => {
       console.error('[useEbookReader] PDF error:', error);
       if (bookId) {
-        FileSystem.deleteAsync(pdfPath(bookId), { idempotent: true });
+        FileSystem.deleteAsync(ebookPath(bookId), { idempotent: true });
         clearCachedSignedUrl(bookId);
       }
       setStatus('error');

@@ -19,6 +19,7 @@ Branch: `fix/offline-and-poor-connectivity`. Bug details live in `docs/BUG_LOG.m
 | P0.2 | 15 s request timeout, 60 s for uploads. The two copies of the token refresh became one `refreshSession`. | 6.9 |
 | P0.3 | One shared `downloadFile` (temp file, check `200`, move) for e-books and audiobooks. Audiobooks moved to `audiobooks-v2/`, and the old folder is deleted at startup. | 3.4, 3.5 |
 | P1.1 | A kept session enters the app offline. Downloaded books are listed in Library and open from disk. | 6.10 |
+| P1.2 | Every logout, an expired session included, deletes downloaded PDFs and MP3s. Paths live in `src/storage/bookFiles.ts`. | 6.11 |
 
 ### How P1.1 works today, and what will replace part of it
 
@@ -72,7 +73,6 @@ We persist only what is read-only, shown on launch, and still safe when a few da
 
 ## Later
 
-- **P1.2** Delete downloaded files on logout.
 - **P1.3** NetInfo with `refetchOnReconnect`, and an offline banner.
 - **P1.4** Block Pay when offline.
 - **P1.5** Retry GET requests only, with backoff.

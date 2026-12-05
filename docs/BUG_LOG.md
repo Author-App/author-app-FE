@@ -309,7 +309,7 @@ _(not yet verified on device)_
 
 - **Symptom.** An audiobook that failed to download once never played again until the app was reinstalled.
 - **Cause.** The same bug as 3.4, left behind in the audiobook. `downloadAsync` wrote straight to `audiobooks/<bookId>.mp3` and does not throw on a 403 or 500, so the error page was saved as the MP3. A dropped connection could leave half a file. Anything over 1 KB was reused on every open.
-- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link. Audiobooks now live in `audiobooks-v2/` (`src/audiobookPlayer/audiobookCache.ts`), and the old `audiobooks/` folder, which may hold broken files, is deleted at app start. Remove that cleanup once every supported version includes this fix.
+- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link. Audiobooks now live in `audiobooks-v2/` (now `src/storage/bookFiles.ts`), and the old `audiobooks/` folder, which may hold broken files, is deleted at app start. Remove that cleanup once every supported version includes this fix.
 - **Say it.** "We fixed this bug in the e-book and missed the audiobook because the download code was copied, not shared. I moved it into one function, so the next fix lands in both."
 - **Term.** Atomic write. Cache poisoning. Duplicated logic drifting.
 
@@ -609,6 +609,15 @@ _(not yet verified on device)_
 - **Fix.** A kept session now enters the app offline (`app/index.tsx`); the first request after reconnecting gets a 401 and `baseQuery` refreshes the token. A finished download saves the book's details under `BOOK_DOWNLOADED_<id>` (`src/storage/bookProgress.ts`, without the signed link). Offline, Library lists those books and opens them straight in the reader (`readerHref`); the e-book and audiobook open from disk when this account downloaded them. Logout clears the list, so the next account cannot open them.
 - **Say it.** "Offline first means every step a user takes must work without the network: getting in, finding the book, and opening it. I saved a small record per download, used it as both the list and the proof this account downloaded it, and let the readers open from disk."
 - **Term.** Offline first. Local source of truth.
+
+### 6.11 Downloaded books stayed on the phone after logout
+_(not yet verified on device)_
+
+- **Symptom.** After logout, every PDF and MP3 the last account downloaded was still on the phone. The next account could not open them, but they used space and paid content stayed behind.
+- **Cause.** Logout cleared the AsyncStorage keys (pages, links, the download list) but never the files in `books/` and `audiobooks-v2/`. The PDF folder path was also hidden inside `useEbookReader`, so nothing else could find it.
+- **Fix.** Both folder paths now live in `src/storage/bookFiles.ts`. The logout listener (`resetCacheOnLogout`) also calls `deleteDownloadedBooks()`, so every logout path deletes them, an expired session included (product decision). The user downloads them again after signing in.
+- **Say it.** "Logout must remove everything tied to the account, not only the keys. I put every file path in one place and deleted the folders in the one listener every logout goes through."
+- **Term.** Session teardown. Data at rest.
 
 ## 7. Accessibility
 

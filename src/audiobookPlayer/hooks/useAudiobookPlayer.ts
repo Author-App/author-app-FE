@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { downloadFile } from '@/src/utils/downloadFile';
-import { audiobookPath } from '@/src/audiobookPlayer/audiobookCache';
+import { audiobookPath } from '@/src/storage/bookFiles';
 import { getDownloadedBook, saveDownloadedBook } from '@/src/storage/bookProgress';
 import type { BookResponse } from '@/src/types/api/library.types';
 
