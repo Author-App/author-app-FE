@@ -138,7 +138,7 @@ Do not re-argue these.
 
 **Stack:** Expo SDK 57, React Native 0.86, React 19.2, Reanimated 4.5, RNTL 13.3, pnpm, Redux Toolkit with RTK Query, Expo Router, Tamagui, Stripe, Sentry.
 
-**Tests that exist:** 24 Jest suites, 235 tests, plus 1 Detox E2E test on a separate runner.
+**Tests that exist:** 26 Jest suites, 240 tests, plus 1 Detox E2E test on a separate runner.
 
 | File | Kind | State |
 |---|---|---|
@@ -162,6 +162,8 @@ Do not re-argue these.
 | `src/components/core/layout/__tests__/layout.test.ts` | unit | Good. Size-class boundaries (660/661, 1023/1024) and real devices; `columns()` against the design's cover counts, an exact-fit row (catches a missing `+ gap`) and the never-zero guard. |
 | `src/library/hooks/__tests__/useLibraryData.test.tsx` | hook | Good. A `tab` route param picks the filter, also while Library stays mounted, and the same "See all" twice still switches back after a manual chip change (BUG_LOG 8.4). Fake `expo-router` whose `setParams` really changes the params. |
 | `src/store/__tests__/resetCacheOnLogout.test.ts` | unit, real store | Good. Logout forces the next home request to the network (BUG_LOG 6.6); a token refresh keeps the cache. Logout also removes saved book pages and links and keeps every other key (BUG_LOG 9.5), read through the library's in-memory AsyncStorage mock with `waitFor`, because the listener is async. Only `fetch` faked. |
+| `src/utils/__tests__/downloadFile.test.ts` | unit | Good. A 403 or a dropped connection leaves nothing on disk; a 200 lands at the book path (BUG_LOG 3.5). `expo-file-system/legacy` replaced by `src/test-utils/fakeFileSystem.ts`, an in-memory disk whose moves really move. |
+| `src/audiobookPlayer/hooks/__tests__/useAudiobookPlayer.test.tsx` | hook, real store | Good. A refused download streams from the link and caches nothing; a complete one plays from disk (3.5). Book seeded with `upsertQueryData`, same fake disk. |
 | `src/hooks/__tests__/useAuthInitialization.test.tsx` | hook, real store | Good. A cold start offline, a 5xx or a captive portal page keeps the session and the keychain and shows offline; only a 401 logs out; Retry signs in once the network is back (BUG_LOG 6.8). With fake timers, a startup refresh that never answers shows offline at exactly 15 s (6.9). Only `fetch` faked, `expo-secure-store` from the global mock. |
 | `src/store/api/__tests__/baseQuery.test.ts` | unit, real store | Good. A 401 whose token refresh gets no answer keeps the session; a refresh rejected with 401 logs out (BUG_LOG 6.8). With fake timers and a `fetch` that only ends when its signal aborts: a request gives up at exactly 15 s, an image upload at 60 s (6.9). |
 | `src/__tests__/smoke.test.tsx` | component | One test. Proves the render pipeline works. |
@@ -325,8 +327,9 @@ After each fix, add a short summary below: 5 or 6 lines of simple English, what 
 
 - **P0.1 Offline startup no longer logs out.** Opening the app with no internet sent the user to onboarding and wiped their keychain and saved book pages. Now only a 401 from `/auth/refresh` logs out. No answer, a 5xx or a captive portal page shows "You're offline" with Retry instead. The same rule applies to the token refresh in `baseQuery`. Needs the backend PR that returns 401 for an expired refresh token. BUG_LOG 6.8.
 - **P0.2 Requests give up after 15 s.** On a slow network a screen could spin for about a minute, because no request had a timeout. Now normal requests stop at 15 s and show "Request timed out", and image uploads get 60 s. The token refresh existed twice and the copies had drifted; it is now one function, `refreshSession`, used at startup and in `baseQuery`. BUG_LOG 6.9.
+- **P0.3 A failed audiobook download is never cached.** The audiobook saved a 403 error page or half a file as the MP3 and reused it forever, the same bug the e-book had. The e-book's safe download (temp file, check 200, then move) is now one shared `downloadFile` used by both. If the download fails, the audiobook streams from the link instead. Users whose phones already hold a broken MP3 keep it until the app is reinstalled; not handled yet. BUG_LOG 3.5.
 
-Offline and poor connectivity, P0 first: (P0.3) the audiobook download writes to a temp file and checks for 200, like the e-book. Then P1: retry GETs only, NetInfo with `refetchOnReconnect`, open downloaded books without the API, block Pay offline. P2: persist chosen feeds to disk.
+Offline and poor connectivity, P0 first: P0 is done. Then P1: idempotency key for print orders (app sends `Idempotency-Key` per quote; backend stores it per user, checks the body, passes it to Stripe, cleans up after 24 h), stream audiobooks while downloading in the background, retry GETs only, NetInfo with `refetchOnReconnect`, open downloaded books without the API, block Pay offline. P2: persist chosen feeds to disk.
 
 1. The push token is POSTed on every app open, with no comparison against the last one sent. A write on every launch for a value that almost never changes.
 2. Rewrite `authStorage.test.ts` against the real boundary.

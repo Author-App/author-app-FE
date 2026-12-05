@@ -304,6 +304,15 @@ _(not yet verified on device)_
 
 ## 4. Navigation and memory
 
+### 3.5 A broken audiobook download was cached forever
+_(not yet verified on device)_
+
+- **Symptom.** An audiobook that failed to download once never played again until the app was reinstalled.
+- **Cause.** The same bug as 3.4, left behind in the audiobook. `downloadAsync` wrote straight to `audiobooks/<bookId>.mp3` and does not throw on a 403 or 500, so the error page was saved as the MP3. A dropped connection could leave half a file. Anything over 1 KB was reused on every open.
+- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link.
+- **Say it.** "We fixed this bug in the e-book and missed the audiobook because the download code was copied, not shared. I moved it into one function, so the next fix lands in both."
+- **Term.** Atomic write. Cache poisoning. Duplicated logic drifting.
+
 ### 4.1 The Explore screen went blank
 
 - **Symptom.** Open a video, then a related video, then another. Go back to Explore, then Home, then Explore again. Explore is completely blank, even the search bar.

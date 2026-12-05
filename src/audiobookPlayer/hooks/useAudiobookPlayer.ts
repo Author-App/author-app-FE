@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
+import { downloadFile } from '@/src/utils/downloadFile';
 
 import { useGetBookDetailQuery, useUpdateAudiobookProgressMutation } from '@/src/store/api/libraryApi';
 
@@ -103,15 +104,12 @@ export function useAudiobookPlayer(bookId: string | undefined) {
       setIsDownloading(true);
 
       try {
-        const dir = `${FileSystem.documentDirectory}audiobooks/`;
-        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-
-        const fileUri = `${dir}${bookId}.mp3`;
+        const fileUri = `${FileSystem.documentDirectory}audiobooks/${bookId}.mp3`;
         const info = await FileSystem.getInfoAsync(fileUri);
 
         // Download if not cached or file is corrupt
         if (!info.exists || (info.size ?? 0) < 1000) {
-          await FileSystem.downloadAsync(masterUrl, fileUri);
+          await downloadFile(masterUrl, fileUri);
         }
 
         if (mounted) {
