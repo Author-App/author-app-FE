@@ -12,6 +12,7 @@ import type {
 export const userApi = createApi({
   reducerPath: 'userApi',
   baseQuery: baseQueryWithReauth,
+  refetchOnReconnect: true,
   tagTypes: ['User'],
 
   endpoints: (builder) => ({

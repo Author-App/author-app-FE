@@ -619,6 +619,15 @@ _(not yet verified on device)_
 - **Say it.** "Logout must remove everything tied to the account, not only the keys. I put every file path in one place and deleted the folders in the one listener every logout goes through."
 - **Term.** Session teardown. Data at rest.
 
+### 6.12 Screens stayed on their error after the connection came back
+_(not yet verified on device)_
+
+- **Symptom.** After a connection drop, Home, Library and Explore stayed on their error until the user tapped Retry. Nothing on screen said the phone was offline.
+- **Cause.** RTK Query's `refetchOnReconnect` needs `setupListeners`, and its default listener uses the browser's `online` event. React Native has no `window`, so it never fired, and no app had called `setupListeners` anyway.
+- **Fix.** `expo-network` (Expo's own module) feeds RTK Query through our own listener (`src/store/listenToNetwork.ts`). Only `isInternetReachable === false` counts as offline, because iOS reports `null` before its first check; a Wi-Fi to cellular switch does not refetch. The five content APIs set `refetchOnReconnect`. `OfflineBanner` in `app/(app)/_layout.tsx` reads RTK Query's own `online` flag, so the banner and the refetch never disagree.
+- **Say it.** "React Native has no browser online event, so I connected the OS network listener to RTK Query myself. Only a real change of state refetches, so a network switch does not hit every endpoint, and the banner reads the same flag the refetch uses."
+- **Term.** Reconnect refetch. Single source of truth.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

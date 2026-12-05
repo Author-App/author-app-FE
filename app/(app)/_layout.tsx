@@ -8,6 +8,7 @@ import { selectShowWelcomeBanner } from '@/src/store/selectors/userSelectors';
 import { useDismissWelcomeBannerMutation } from '@/src/store/api/userApi';
 import WelcomeModal from '@/src/components/home/WelcomeModal';
 import { PerfProbe } from '@/src/components/core/dev/PerfProbe';
+import { OfflineBanner } from '@/src/components/core/feedback';
 
 // $bgPage, shown behind screens during transitions
 const BG_PAGE = "#020103";
@@ -59,6 +60,8 @@ export default function AppLayout() {
           <Stack.Screen key={name} name={name} dangerouslySingular />
         ))}
       </Stack>
+
+      <OfflineBanner />
 
       {/* Launch message for the emails listed in the backend's welcome_banner config */}
       <WelcomeModal visible={showWelcomeBanner && !hasSeenWelcome} onDismiss={handleDismissWelcome} />

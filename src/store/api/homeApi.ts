@@ -6,6 +6,7 @@ import type { HomeFeedResponse } from '@/src/types/api/home.types';
 export const homeApi = createApi({
   reducerPath: 'homeApi',
   baseQuery: baseQueryWithReauth,
+  refetchOnReconnect: true,
   tagTypes: ['HomeFeed'],
 
   endpoints: (builder) => ({

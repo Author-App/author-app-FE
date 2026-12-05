@@ -16,6 +16,7 @@ import { homeApi } from './homeApi';
 export const libraryApi = createApi({
   reducerPath: 'libraryApi',
   baseQuery: baseQueryWithReauth,
+  refetchOnReconnect: true,
   tagTypes: ['Books', 'BookDetail', 'BookReviews'],
 
   endpoints: (builder) => ({

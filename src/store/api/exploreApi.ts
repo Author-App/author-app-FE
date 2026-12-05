@@ -19,6 +19,7 @@ import type {
 export const exploreApi = createApi({
   reducerPath: 'exploreApi',
   baseQuery: baseQueryWithReauth,
+  refetchOnReconnect: true,
   tagTypes: ['Articles', 'Events', 'Communities'],
 
   endpoints: (builder) => ({

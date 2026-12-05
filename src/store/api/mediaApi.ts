@@ -28,6 +28,7 @@ export interface UpdateProgressRequest {
 export const mediaApi = createApi({
   reducerPath: 'mediaApi',
   baseQuery: baseQueryWithReauth,
+  refetchOnReconnect: true,
   tagTypes: ['Media', 'MediaDetail'],
 
   endpoints: (builder) => ({
