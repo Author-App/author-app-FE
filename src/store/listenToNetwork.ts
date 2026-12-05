@@ -15,7 +15,7 @@ export const listenToNetwork: NonNullable<Parameters<typeof setupListeners>[1]> 
     wasOffline = isOffline;
     dispatch(isOffline ? onOffline() : onOnline());
     clearInterval(recheck);
-    // The listener can miss the connection coming back (it did on the iOS simulator), so ask while offline
+    // The OS listener can miss a reconnect, so while offline ask again, as NetInfo does by design
     if (isOffline) recheck = setInterval(() => getNetworkStateAsync().then(update, () => {}), OFFLINE_RECHECK_MS);
   };
 
