@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { haptics } from '@/src/utils/haptics';
+import { readerHref } from '@/src/utils/bookHelpers';
 import {
   useGetBookDetailQuery,
   useRateBookMutation,
@@ -53,11 +54,7 @@ export function useBookDetail(bookId: string | undefined) {
     if (!book) return;
     haptics.medium();
 
-    if (book.type === 'audiobook') {
-      router.push(`/(app)/audiobookPlayer?bookId=${book.id}`);
-    } else {
-      router.push(`/(app)/ebookReader?bookId=${book.id}`);
-    }
+    router.push(readerHref(book) as Href);
   }, [book, router]);
 
   // Purchase book

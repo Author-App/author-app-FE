@@ -3,6 +3,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { downloadFile } from '@/src/utils/downloadFile';
 import { audiobookPath } from '@/src/audiobookPlayer/audiobookCache';
+import { getDownloadedBook, saveDownloadedBook } from '@/src/storage/bookProgress';
+import type { BookResponse } from '@/src/types/api/library.types';
 
 import { useGetBookDetailQuery, useUpdateAudiobookProgressMutation } from '@/src/store/api/libraryApi';
 
@@ -36,8 +38,11 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     skip: !bookId,
   });
 
-  const book = data?.data?.book;
-  const masterUrl = book?.master;
+  const apiBook = data?.data?.book;
+  const masterUrl = apiBook?.master;
+  const [downloadedBook, setDownloadedBook] = useState<BookResponse | null>(null);
+  const [hasNoLocalCopy, setHasNoLocalCopy] = useState(false);
+  const book = apiBook ?? downloadedBook ?? undefined;
 
   // Track progress from AudioPlayer callback
   const handleProgressUpdate = useCallback((progressData: ProgressData) => {
@@ -95,33 +100,39 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     }
   }, [book?.progress?.currentPositionSec]);
 
-  // Download and cache audio file
+  // Online: download once, then play from disk. Offline: play only a book this account downloaded.
   useEffect(() => {
-    if (!bookId || !masterUrl) return;
+    if (!bookId || (!masterUrl && !isError)) return;
 
     let mounted = true;
+    const fileUri = audiobookPath(bookId);
 
     const setupAudio = async () => {
       setIsDownloading(true);
 
       try {
-        const fileUri = audiobookPath(bookId);
         const info = await FileSystem.getInfoAsync(fileUri);
+        const isOnDisk = info.exists && (info.size ?? 0) >= 1000;
 
-        // Download if not cached or file is corrupt
-        if (!info.exists || (info.size ?? 0) < 1000) {
-          await downloadFile(masterUrl, fileUri);
+        if (!masterUrl) {
+          const downloaded = isOnDisk ? await getDownloadedBook(bookId) : null;
+          if (!mounted) return;
+          if (downloaded) {
+            setDownloadedBook(downloaded);
+            setAudioUrl(fileUri);
+          } else {
+            setHasNoLocalCopy(true);
+          }
+          return;
         }
 
-        if (mounted) {
-          setAudioUrl(fileUri);
-        }
+        if (!isOnDisk) await downloadFile(masterUrl, fileUri);
+        if (mounted) setAudioUrl(fileUri);
       } catch (err) {
         console.error('Audio setup error:', err);
-        // Fallback to streaming URL
-        if (mounted && masterUrl) {
-          setAudioUrl(masterUrl);
-        }
+        if (!mounted) return;
+        if (masterUrl) setAudioUrl(masterUrl);
+        else setHasNoLocalCopy(true);
       } finally {
         if (mounted) {
           setIsDownloading(false);
@@ -134,7 +145,11 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     return () => {
       mounted = false;
     };
-  }, [bookId, masterUrl]);
+  }, [bookId, masterUrl, isError]);
+
+  useEffect(() => {
+    if (apiBook && bookId && audioUrl === audiobookPath(bookId)) saveDownloadedBook(apiBook);
+  }, [apiBook, bookId, audioUrl]);
 
   // Format duration for display
   const formattedDuration = (() => {
@@ -159,7 +174,7 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     isDownloading,
     isAudioReady: !!audioUrl,
     // Error states
-    isError,
+    isError: isError && hasNoLocalCopy,
     // Callbacks
     handleProgressUpdate,
     handleBack,

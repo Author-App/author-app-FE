@@ -13,6 +13,8 @@ import {
   selectPaperbacks,
 } from '@/src/store/selectors/librarySelectors';
 import type { BookResponse } from '@/src/types/api/library.types';
+import { getDownloadedBooks } from '@/src/storage/bookProgress';
+import { readerHref } from '@/src/utils/bookHelpers';
 import type { LibraryTab } from '../types/library.types';
 
 export const useLibraryData = () => {
@@ -29,6 +31,13 @@ export const useLibraryData = () => {
   }, [tab, router]);
 
   const { isLoading, isError, refetch } = useGetBooksQuery({});
+  const [downloads, setDownloads] = useState<BookResponse[]>([]);
+
+  useEffect(() => {
+    if (isError) getDownloadedBooks().then(setDownloads);
+  }, [isError]);
+
+  const isShowingDownloads = isError && downloads.length > 0;
 
   // Select data from cache using memoized selectors
   const allBooks = useAppSelector(selectBooksSortedByDate);
@@ -39,6 +48,9 @@ export const useLibraryData = () => {
   const paperbacks = useAppSelector(selectPaperbacks);
 
   const books: BookResponse[] = useMemo(() => {
+    if (isShowingDownloads) {
+      return downloads.filter((book) => activeTab === 'all' || activeTab === 'owned' || book.type === activeTab);
+    }
     switch (activeTab) {
       case 'owned':
         return ownedBooks;
@@ -54,7 +66,7 @@ export const useLibraryData = () => {
       default:
         return allBooks;
     }
-  }, [activeTab, allBooks, ownedBooks, ebooks, audiobooks, hardcovers, paperbacks]);
+  }, [isShowingDownloads, downloads, activeTab, allBooks, ownedBooks, ebooks, audiobooks, hardcovers, paperbacks]);
 
   // Handlers
   const handleTabChange = useCallback((value: LibraryTab) => {
@@ -62,17 +74,18 @@ export const useLibraryData = () => {
   }, []);
 
   const navigateToBook = useCallback(
-    (bookId: string) => {
-      router.push(`/(app)/book/${bookId}` as Href);
+    (book: BookResponse) => {
+      router.push((isShowingDownloads ? readerHref(book) : `/(app)/book/${book.id}`) as Href);
     },
-    [router]
+    [router, isShowingDownloads]
   );
 
   return {
     // Data
     books,
     isLoading,
-    isError,
+    isError: isError && !isShowingDownloads,
+    isShowingDownloads,
     refetch,
 
     // Filters

@@ -27,3 +27,6 @@ export const getBookTypeTone = (type: BookType): 'cyan' | 'purple' | 'gold' => {
   if (isPrintBook(type)) return 'gold';
   return 'purple';
 };
+
+export const readerHref = (book: { id: string; type: BookType }) =>
+  book.type === 'audiobook' ? `/(app)/audiobookPlayer?bookId=${book.id}` : `/(app)/ebookReader?bookId=${book.id}`;

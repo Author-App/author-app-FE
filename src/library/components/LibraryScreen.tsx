@@ -13,6 +13,7 @@ import LibraryFilters from './LibraryFilters';
 import LibraryBookCard from './LibraryBookCard';
 import LibraryEmptyState from './LibraryEmptyState';
 import UScreenError from '@/src/components/core/feedback/UScreenError';
+import UText from '@/src/components/core/text/uText';
 import { useLibraryData } from '../hooks/useLibraryData';
 import type { BookResponse } from '@/src/types/api/library.types';
 
@@ -31,6 +32,7 @@ const LibraryScreen: React.FC = () => {
     books,
     isLoading,
     isError,
+    isShowingDownloads,
     refetch,
     activeTab,
     handleTabChange,
@@ -46,7 +48,7 @@ const LibraryScreen: React.FC = () => {
           book={item}
           onPress={() => {
             haptics.light();
-            navigateToBook(item.id);
+            navigateToBook(item);
           }}
         />
       </YStack>
@@ -90,6 +92,13 @@ const LibraryScreen: React.FC = () => {
         numColumns={numColumns}
         key={`${numColumns}-${activeTab}`}
         ListEmptyComponent={renderEmpty}
+        ListHeaderComponent={
+          isShowingDownloads ? (
+            <UText variant="body" color="$textSecondary" px={gap / 2} pb={12}>
+              You're offline. Showing books on this phone.
+            </UText>
+          ) : undefined
+        }
         showsVerticalScrollIndicator={false}
         onRefresh={handleRefresh}
         contentContainerStyle={{

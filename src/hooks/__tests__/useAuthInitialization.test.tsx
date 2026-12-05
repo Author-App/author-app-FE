@@ -9,8 +9,6 @@ import { makeAuthStore, mockFetchNeverAnswers } from '@/src/test-utils/authStore
 const savedSession = { isLoggedIn: true, token: null, refreshToken: null, user: null };
 
 const refreshAnswer = (body: string, status: number) => new Response(body, { status });
-const newTokens = () =>
-  refreshAnswer(JSON.stringify({ data: { session: { access: 'new-access', refresh: 'new-refresh' } } }), 200);
 
 const startApp = () => {
   (SecureStore.getItemAsync as jest.Mock).mockResolvedValue(
@@ -43,20 +41,6 @@ describe('useAuthInitialization', () => {
     await waitFor(() => expect(result.current.isUnauthenticated).toBe(true));
     expect(store.getState().auth.isLoggedIn).toBe(false);
     expect(SecureStore.deleteItemAsync).toHaveBeenCalled();
-  });
-
-  it('signs in on retry once the connection is back', async () => {
-    globalThis.fetch = jest
-      .fn()
-      .mockRejectedValueOnce(new TypeError('Network request failed'))
-      .mockResolvedValueOnce(newTokens()) as unknown as typeof fetch;
-    const { store, result } = startApp();
-    await waitFor(() => expect(result.current.isOffline).toBe(true));
-
-    act(() => result.current.retry());
-
-    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
-    expect(store.getState().auth.token).toBe('new-access');
   });
 });
 

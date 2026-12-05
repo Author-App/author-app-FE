@@ -19,7 +19,6 @@ export const useAuthInitialization = () => {
   const isLoggedIn = useSelector(selectIsLoggedIn);
   const userId = useSelector((state: RootState) => state.auth.user?.id);
   const [status, setStatus] = useState<InitStatus>('idle');
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -57,13 +56,12 @@ export const useAuthInitialization = () => {
     };
 
     initializeAuth();
-  }, [token, isLoggedIn, userId, dispatch, attempt]);
+  }, [token, isLoggedIn, userId, dispatch]);
 
   return {
     isInitializing: status === 'idle' || status === 'initializing',
     isAuthenticated: status === 'ready',
     isUnauthenticated: status === 'unauthenticated',
     isOffline: status === 'offline',
-    retry: () => setAttempt((n) => n + 1),
   };
 };

@@ -1,18 +1,22 @@
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { act, cleanup, renderHook } from '@testing-library/react-native';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useLibraryData } from '../useLibraryData';
 import { libraryApi } from '@/src/store/api/libraryApi';
 import authSlice from '@/src/store/slices/authSlice';
+import { saveDownloadedBook } from '@/src/storage/bookProgress';
+import type { BookResponse } from '@/src/types/api/library.types';
 
 // The route params as Expo Router holds them: setParams changes what the next render reads
 let mockParams: { tab?: string } = {};
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     setParams: (next: { tab?: string }) => {
       mockParams = { ...mockParams, ...next };
     },
@@ -75,5 +79,51 @@ describe('useLibraryData: See all opens its filter', () => {
     rerender({});
 
     expect(result.current.activeTab).toBe('audiobook');
+  });
+});
+
+describe('useLibraryData offline', () => {
+  const dune = { id: 'dune', title: 'Dune', type: 'ebook' } as BookResponse;
+  const hobbit = { id: 'hobbit', title: 'The Hobbit', type: 'audiobook' } as BookResponse;
+
+  beforeEach(async () => {
+    mockParams = {};
+    await AsyncStorage.clear();
+    globalThis.fetch = jest.fn(() => Promise.reject(new TypeError('Network request failed'))) as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    cleanup();
+    store?.dispatch(libraryApi.util.resetApiState());
+  });
+
+  it('lists the books on this phone instead of an error', async () => {
+    await saveDownloadedBook(dune);
+    await saveDownloadedBook(hobbit);
+    const { result } = renderLibrary();
+
+    await waitFor(() => expect(result.current.isShowingDownloads).toBe(true));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.books.map((book) => book.id).sort()).toEqual(['dune', 'hobbit']);
+
+    act(() => result.current.handleTabChange('audiobook'));
+    expect(result.current.books.map((book) => book.id)).toEqual(['hobbit']);
+  });
+
+  it('opens a downloaded book straight in its player, skipping the detail screen', async () => {
+    await saveDownloadedBook(hobbit);
+    const { result } = renderLibrary();
+    await waitFor(() => expect(result.current.isShowingDownloads).toBe(true));
+
+    act(() => result.current.navigateToBook(hobbit));
+
+    expect(mockPush).toHaveBeenCalledWith('/(app)/audiobookPlayer?bookId=hobbit');
+  });
+
+  it('still shows the error when nothing was downloaded', async () => {
+    const { result } = renderLibrary();
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isShowingDownloads).toBe(false);
   });
 });

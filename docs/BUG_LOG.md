@@ -601,6 +601,15 @@ _(not yet verified on device)_
 - **Say it.** "Without a timeout the OS decides how long a user waits. I set 15 s for normal calls and a minute for uploads, and merged two copies of the token refresh so the rule lives in one place."
 - **Term.** Request timeout. `AbortController`. Single source of truth.
 
+### 6.10 A downloaded book could not be read offline
+_(not yet verified on device)_
+
+- **Symptom.** With no internet, a logged-in user could not reach a book already on the phone. Startup stopped on "You're offline", Library showed an error, and the readers asked the API before opening the file.
+- **Cause.** Every step needed the network: the start gate waited for a token, the library list lived only in memory, and the reader asked the API for the book first (the e-book only skipped it for a link cached in the last hour).
+- **Fix.** A kept session now enters the app offline (`app/index.tsx`); the first request after reconnecting gets a 401 and `baseQuery` refreshes the token. A finished download saves the book's details under `BOOK_DOWNLOADED_<id>` (`src/storage/bookProgress.ts`, without the signed link). Offline, Library lists those books and opens them straight in the reader (`readerHref`); the e-book and audiobook open from disk when this account downloaded them. Logout clears the list, so the next account cannot open them.
+- **Say it.** "Offline first means every step a user takes must work without the network: getting in, finding the book, and opening it. I saved a small record per download, used it as both the list and the proof this account downloaded it, and let the readers open from disk."
+- **Term.** Offline first. Local source of truth.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

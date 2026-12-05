@@ -10,6 +10,8 @@ import {
   savePdfProgress,
   getCachedSignedUrl,
   cacheSignedUrl,
+  getDownloadedBook,
+  saveDownloadedBook,
   clearCachedSignedUrl,
 } from '@/src/storage/bookProgress';
 import type { ReaderStatus, ReadingProgress, ReaderBookInfo } from '../types/ebookReader.types';
@@ -87,11 +89,12 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
         const fileInfo = await FileSystem.getInfoAsync(fileUri);
         const pdfExists = fileInfo.exists && (fileInfo.size ?? 0) > MIN_VALID_FILE_SIZE;
         const cachedUrl = await getCachedSignedUrl(bookId);
+        const downloaded = await getDownloadedBook(bookId);
 
-        // Recently opened and on disk: open now, refresh details and progress in the background
-        if (cachedUrl && pdfExists) {
+        // Downloaded by this account or opened in the last hour: open from disk, even offline, and refresh in the background
+        if ((downloaded || cachedUrl) && pdfExists) {
           if (cancelled) return;
-          setBook({ id: bookId, title: '', author: '', masterUrl: cachedUrl, hasAccess: true });
+          setBook(downloaded ? toBookInfo(downloaded, cachedUrl) : { id: bookId, title: '', author: '', masterUrl: cachedUrl, hasAccess: true });
           setLocalPdfUri(fileUri);
           setStatus('ready');
           fetchBookDetail(bookId).then((result) => {
@@ -130,6 +133,7 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
           await downloadFile(bookData.master, fileUri, (percent) => !cancelled && setDownloadPercent(percent));
         }
 
+        await saveDownloadedBook(bookData);
         if (cancelled) return;
         setLocalPdfUri(fileUri);
         setStatus('ready');

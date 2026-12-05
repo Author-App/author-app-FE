@@ -53,12 +53,14 @@ describe('switching accounts', () => {
 describe('book storage on logout', () => {
   const PAGE_KEY = 'BOOK_PDF_PROGRESS_book-1';
   const LINK_KEY = 'BOOK_URL_CACHE_book-1';
+  const DOWNLOAD_KEY = 'BOOK_DOWNLOADED_book-1';
 
   beforeEach(async () => {
     await AsyncStorage.clear();
     await AsyncStorage.multiSet([
       [PAGE_KEY, JSON.stringify({ page: 42, totalPages: 300 })],
       [LINK_KEY, JSON.stringify({ url: 'https://cdn.test/book-1.pdf', cachedAt: Date.now() })],
+      [DOWNLOAD_KEY, JSON.stringify({ id: 'book-1', title: 'Dune' })],
       ['@app/lastUpdateId', 'update-1'],
       ['persist:author_app_v2', '{}'],
     ]);
@@ -73,6 +75,10 @@ describe('book storage on logout', () => {
 
   it('forgets the last account’s book link, so the next one cannot skip the access check', async () => {
     expect(await AsyncStorage.getItem(LINK_KEY)).toBeNull();
+  });
+
+  it('forgets the last account’s downloads, so the next one cannot open them offline', async () => {
+    expect(await AsyncStorage.getItem(DOWNLOAD_KEY)).toBeNull();
   });
 
   it('keeps everything that is not about books', async () => {
