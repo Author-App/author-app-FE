@@ -9,7 +9,7 @@ export const fakeFileSystem = {
   makeDirectoryAsync: async () => {},
   getInfoAsync: async (uri: string) => ({ exists: disk.has(uri), size: disk.get(uri)?.length ?? 0 }),
   deleteAsync: async (uri: string) => {
-    disk.delete(uri);
+    for (const path of [...disk.keys()]) if (path === uri || (uri.endsWith('/') && path.startsWith(uri))) disk.delete(path);
   },
   moveAsync: async ({ from, to }: { from: string; to: string }) => {
     disk.set(to, disk.get(from)!);

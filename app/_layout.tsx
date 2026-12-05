@@ -13,6 +13,7 @@ import FontProvider from '@/src/components/providers/fontProvider';
 import { AppStripeProvider } from '@/src/components/providers/appStripeProvider';
 import { OTAUpdateTracker } from '@/src/components/providers/OTAUpdateTracker';
 import { ToastHost } from '@/src/components/core/toast/toast';
+import { dropUnverifiedAudiobooks } from '@/src/audiobookPlayer/audiobookCache';
 import { NotificationDeepLinkHandler } from '@/src/notifications';
 import {
   initSentry,
@@ -33,6 +34,7 @@ for (const Icon of [Ionicons, Feather] as unknown as { defaultProps?: object }[]
 }
 
 initSentry();
+dropUnverifiedAudiobooks();
 
 // $bgPage, as a literal: this renders before the Tamagui provider. Matches the splash background.
 const BG_PAGE = '#020103';

@@ -12,7 +12,7 @@ jest.mock('expo-file-system/legacy', () => require('@/src/test-utils/fakeFileSys
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
 
 const MASTER = 'https://cdn.example.com/book-1.mp3?signature=abc';
-const CACHED = 'file:///docs/audiobooks/book-1.mp3';
+const CACHED = 'file:///docs/audiobooks-v2/book-1.mp3';
 
 const openPlayer = () => {
   const store = configureStore({

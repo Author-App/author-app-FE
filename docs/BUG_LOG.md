@@ -309,7 +309,7 @@ _(not yet verified on device)_
 
 - **Symptom.** An audiobook that failed to download once never played again until the app was reinstalled.
 - **Cause.** The same bug as 3.4, left behind in the audiobook. `downloadAsync` wrote straight to `audiobooks/<bookId>.mp3` and does not throw on a 403 or 500, so the error page was saved as the MP3. A dropped connection could leave half a file. Anything over 1 KB was reused on every open.
-- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link.
+- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link. Audiobooks now live in `audiobooks-v2/` (`src/audiobookPlayer/audiobookCache.ts`), and the old `audiobooks/` folder, which may hold broken files, is deleted at app start. Remove that cleanup once every supported version includes this fix.
 - **Say it.** "We fixed this bug in the e-book and missed the audiobook because the download code was copied, not shared. I moved it into one function, so the next fix lands in both."
 - **Term.** Atomic write. Cache poisoning. Duplicated logic drifting.
 
