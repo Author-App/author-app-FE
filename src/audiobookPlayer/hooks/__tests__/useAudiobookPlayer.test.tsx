@@ -5,9 +5,11 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useAudiobookPlayer } from '../useAudiobookPlayer';
+import { homeApi } from '@/src/store/api/homeApi';
 import { libraryApi } from '@/src/store/api/libraryApi';
 import authSlice from '@/src/store/slices/authSlice';
 import { disk, server } from '@/src/test-utils/fakeFileSystem';
+import { goOffline } from '@/src/test-utils/fakeNetwork';
 import { getDownloadedBook, saveDownloadedBook } from '@/src/storage/bookProgress';
 import type { BookResponse } from '@/src/types/api/library.types';
 
@@ -19,7 +21,7 @@ const CACHED = 'file:///docs/audiobooks-v2/book-1.mp3';
 
 const openPlayer = ({ online = true } = {}) => {
   const store = configureStore({
-    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer },
+    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer, [homeApi.reducerPath]: homeApi.reducer },
     middleware: (getDefault) => getDefault().concat(libraryApi.middleware),
   });
   if (online) {
@@ -27,6 +29,7 @@ const openPlayer = ({ online = true } = {}) => {
       libraryApi.util.upsertQueryData('getBookDetail', 'book-1', { data: { book: { id: 'book-1', title: 'Dune', master: MASTER } } } as never)
     );
   } else {
+    goOffline(store.dispatch);
     globalThis.fetch = jest.fn(() => Promise.reject(new TypeError('Network request failed'))) as unknown as typeof fetch;
   }
   const wrapper = ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;

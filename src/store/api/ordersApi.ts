@@ -4,13 +4,13 @@ import type {
   CreateOrderResponse,
   VerifyPaymentResponse,
 } from '@/src/types/api/orders.types';
-import baseQueryWithReauth from './baseQuery';
+import baseQueryWithRetry from './baseQuery';
 import { homeApi } from './homeApi';
 import { libraryApi } from './libraryApi';
 
 export const ordersApi = createApi({
   reducerPath: 'ordersApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   tagTypes: ['Orders'],
 
   endpoints: (builder) => ({
@@ -32,6 +32,8 @@ export const ordersApi = createApi({
      */
     verifyPayment: builder.query<VerifyPaymentResponse, string>({
       query: (orderId) => `/orders/${orderId}/verify-payment`,
+      // Polled by its checkout hook on its own clock
+      extraOptions: { maxRetries: 0 },
       async onQueryStarted(_orderId, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;

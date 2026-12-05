@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
 import { UPLOAD_TIMEOUT_MS } from './requestTimeouts';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
@@ -9,7 +9,7 @@ import type {
 
 export const bugReportApi = createApi({
   reducerPath: 'bugReportApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
 
   endpoints: (builder) => ({
   

@@ -1,4 +1,4 @@
-import { fetchBaseQuery } from '@reduxjs/toolkit/query/react';
+import { fetchBaseQuery, retry, type FetchArgs, type FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
 import { Toast } from '@/src/components/core/toast/toast';
 import { ENV } from '@/src/config/env';
 import type { RootState } from '@/src/store';
@@ -65,7 +65,7 @@ async function performTokenRefresh(api: Parameters<typeof baseQuery>[1]): Promis
   return outcome === 'refreshed';
 }
 
-export const baseQueryWithReauth = async (
+const baseQueryWithReauth = async (
   args: Parameters<typeof baseQuery>[0],
   api: Parameters<typeof baseQuery>[1],
   extraOptions: Parameters<typeof baseQuery>[2]
@@ -103,4 +103,20 @@ export const baseQueryWithReauth = async (
   return result;
 };
 
-export default baseQueryWithReauth;
+const MAX_RETRIES = 2;
+
+const isGet = (args: string | FetchArgs) =>
+  typeof args === 'string' || (args.method ?? 'GET').toUpperCase() === 'GET';
+
+export const baseQueryWithRetry = retry(baseQueryWithReauth, {
+  retryCondition: (error, args, { attempt, baseQueryApi, extraOptions }) => {
+    // A custom retryCondition turns off RTK's own maxRetries check, so it is read here
+    if (attempt > (extraOptions?.maxRetries ?? MAX_RETRIES) || !isGet(args)) return false;
+    if ((baseQueryApi.getState() as RootState).homeApi?.config.online === false) return false;
+    const { status } = error as FetchBaseQueryError;
+    // No TIMEOUT_ERROR: each try already waited 15 s, so two more would hold a skeleton for 45 s
+    return status === 'FETCH_ERROR' || (typeof status === 'number' && status >= 500);
+  },
+});
+
+export default baseQueryWithRetry;

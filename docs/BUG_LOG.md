@@ -655,6 +655,15 @@ _Covered by `useBookPurchase.test.tsx`. Not yet verified on device._
 - **Say it.** "After the card is charged, 'I didn't hear back' is not 'it failed'. Only a definite decline from the server is an error; anything else is 'payment received, we're confirming'. I copied the rule the print checkout already had."
 - **Term.** Unknown outcome. Charged but unconfirmed.
 
+### 6.16 One dropped request showed an error screen
+_Covered by `baseQuery.retry.test.ts`. Not yet verified on device._
+
+- **Symptom.** On a weak signal, one dropped request or one `5xx` showed Home, Library or Explore on its error card, though the next try would have worked.
+- **Cause.** No request was ever retried. A single failure went straight to the screen.
+- **Fix.** `baseQueryWithRetry` (`src/store/api/baseQuery.ts`) wraps `baseQueryWithReauth` in RTK Query's own `retry`, used by every API slice except `authApi`. Only a GET retries, at most twice, with RTK's exponential backoff, and only on no answer (`FETCH_ERROR`) or a status `>= 500`. A timeout does not retry, because each try already waited 15 s. A 4xx and `PARSING_ERROR` never retry, and nothing retries while the phone is offline, because `refetchOnReconnect` covers that. A custom `retryCondition` replaces RTK's `maxRetries` check, so it reads `maxRetries` itself; `verifyPayment` and `getPrintOrderStatus` set it to 0 because their hooks poll on their own clock. Offline tests now mark the store offline, as the app does; tests that answer 500 wait for the retries.
+- **Say it.** "Retry only what is safe to repeat and likely to work next time: GETs, on no answer or a server error. A POST can charge or create twice, a 4xx will fail again, and a timeout already cost 15 s. Offline we wait for the reconnect instead."
+- **Term.** Retry with exponential backoff. Idempotent request.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type { RootState } from '@/src/store';
 import type {
@@ -18,7 +18,7 @@ import type {
 
 export const exploreApi = createApi({
   reducerPath: 'exploreApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
   tagTypes: ['Articles', 'Events', 'Communities'],
 

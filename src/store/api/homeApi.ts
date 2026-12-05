@@ -1,11 +1,11 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type { HomeFeedResponse } from '@/src/types/api/home.types';
 
 export const homeApi = createApi({
   reducerPath: 'homeApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
   tagTypes: ['HomeFeed'],
 

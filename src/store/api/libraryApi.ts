@@ -10,12 +10,12 @@ import type {
   UpdateEbookProgressRequest,
   UpdateAudiobookProgressRequest,
 } from '@/src/types/api/library.types';
-import baseQueryWithReauth from './baseQuery';
+import baseQueryWithRetry from './baseQuery';
 import { homeApi } from './homeApi';
 
 export const libraryApi = createApi({
   reducerPath: 'libraryApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
   tagTypes: ['Books', 'BookDetail', 'BookReviews'],
 

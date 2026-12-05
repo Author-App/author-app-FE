@@ -5,9 +5,11 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useLibraryData } from '../useLibraryData';
+import { homeApi } from '@/src/store/api/homeApi';
 import { libraryApi } from '@/src/store/api/libraryApi';
 import authSlice from '@/src/store/slices/authSlice';
 import { saveDownloadedBook } from '@/src/storage/bookProgress';
+import { goOffline } from '@/src/test-utils/fakeNetwork';
 import type { BookResponse } from '@/src/types/api/library.types';
 
 // The route params as Expo Router holds them: setParams changes what the next render reads
@@ -25,14 +27,15 @@ jest.mock('expo-router', () => ({
 
 const makeStore = () =>
   configureStore({
-    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer },
+    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer, [homeApi.reducerPath]: homeApi.reducer },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(libraryApi.middleware),
   });
 
 let store: ReturnType<typeof makeStore>;
 
-const renderLibrary = () => {
+const renderLibrary = ({ online = true } = {}) => {
   store = makeStore();
+  if (!online) goOffline(store.dispatch);
   return renderHook(() => useLibraryData(), {
     wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>,
   });
@@ -100,7 +103,7 @@ describe('useLibraryData offline', () => {
   it('lists the books on this phone instead of an error', async () => {
     await saveDownloadedBook(dune);
     await saveDownloadedBook(hobbit);
-    const { result } = renderLibrary();
+    const { result } = renderLibrary({ online: false });
 
     await waitFor(() => expect(result.current.isShowingDownloads).toBe(true));
     expect(result.current.isError).toBe(false);
@@ -112,7 +115,7 @@ describe('useLibraryData offline', () => {
 
   it('opens a downloaded book straight in its player, skipping the detail screen', async () => {
     await saveDownloadedBook(hobbit);
-    const { result } = renderLibrary();
+    const { result } = renderLibrary({ online: false });
     await waitFor(() => expect(result.current.isShowingDownloads).toBe(true));
 
     act(() => result.current.navigateToBook(hobbit));
@@ -121,7 +124,7 @@ describe('useLibraryData offline', () => {
   });
 
   it('still shows the error when nothing was downloaded', async () => {
-    const { result } = renderLibrary();
+    const { result } = renderLibrary({ online: false });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.isShowingDownloads).toBe(false);

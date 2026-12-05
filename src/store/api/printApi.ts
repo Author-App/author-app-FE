@@ -6,13 +6,13 @@ import type {
   CreatePrintOrderResponse,
   GetPrintOrderResponse,
 } from '@/src/types/api/print.types';
-import baseQueryWithReauth from './baseQuery';
+import baseQueryWithRetry from './baseQuery';
 import { homeApi } from './homeApi';
 import { libraryApi } from './libraryApi';
 
 export const printApi = createApi({
   reducerPath: 'printApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   tagTypes: ['PrintOrders'],
 
   endpoints: (builder) => ({
@@ -49,6 +49,8 @@ export const printApi = createApi({
         url: `/print/orders/${printOrderId}`,
         params: refresh ? { refresh: 'true' } : undefined,
       }),
+      // Polled by its checkout hook on its own clock
+      extraOptions: { maxRetries: 0 },
       providesTags: (_result, _error, { printOrderId }) => [
         { type: 'PrintOrders', id: printOrderId },
       ],

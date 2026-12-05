@@ -1,3 +1,6 @@
+import { setupListeners } from '@reduxjs/toolkit/query';
+import type { Dispatch } from '@reduxjs/toolkit';
+
 type NetworkState = { isInternetReachable: boolean | null };
 type NetworkListener = (state: NetworkState) => void;
 
@@ -23,3 +26,10 @@ export const fakeExpoNetwork = {
   },
   getNetworkStateAsync: async () => current,
 };
+
+// Sets the RTK Query online flag the way listenToNetwork does, without the expo-network mock
+export const goOffline = (dispatch: Dispatch) =>
+  setupListeners(dispatch, (dispatchAction, { onOffline }) => {
+    dispatchAction(onOffline());
+    return () => {};
+  });

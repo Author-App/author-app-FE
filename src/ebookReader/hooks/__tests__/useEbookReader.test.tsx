@@ -5,9 +5,11 @@ import { cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useEbookReader } from '../useEbookReader';
+import { homeApi } from '@/src/store/api/homeApi';
 import { libraryApi } from '@/src/store/api/libraryApi';
 import authSlice from '@/src/store/slices/authSlice';
 import { disk } from '@/src/test-utils/fakeFileSystem';
+import { goOffline } from '@/src/test-utils/fakeNetwork';
 import { saveDownloadedBook } from '@/src/storage/bookProgress';
 import type { BookResponse } from '@/src/types/api/library.types';
 
@@ -19,9 +21,10 @@ const PDF = 'file:///docs/books/book-1.pdf';
 const openOffline = () => {
   globalThis.fetch = jest.fn(() => Promise.reject(new TypeError('Network request failed'))) as unknown as typeof fetch;
   const store = configureStore({
-    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer },
+    reducer: { auth: authSlice, [libraryApi.reducerPath]: libraryApi.reducer, [homeApi.reducerPath]: homeApi.reducer },
     middleware: (getDefault) => getDefault().concat(libraryApi.middleware),
   });
+  goOffline(store.dispatch);
   const wrapper = ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;
   return renderHook(() => useEbookReader({ bookId: 'book-1' }), { wrapper }).result;
 };

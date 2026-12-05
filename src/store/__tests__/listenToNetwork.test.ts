@@ -26,10 +26,10 @@ describe('refetch when the network comes back', () => {
     const { fetchMock, release } = mockFetchJson(buildHomeFeed());
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
     release();
+    network.change(false);
     const feed = store.dispatch(homeApi.endpoints.getHomeFeed.initiate());
     expect((await feed).isError).toBe(true);
 
-    network.change(false);
     network.change(true);
 
     await waitFor(() => expect(homeApi.endpoints.getHomeFeed.select()(store.getState()).isSuccess).toBe(true));

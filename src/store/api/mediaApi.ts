@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
   MediaListResponse,
@@ -27,7 +27,7 @@ export interface UpdateProgressRequest {
 
 export const mediaApi = createApi({
   reducerPath: 'mediaApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
   tagTypes: ['Media', 'MediaDetail'],
 
