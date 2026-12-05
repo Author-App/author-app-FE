@@ -646,6 +646,15 @@ _Seen on the iOS simulator. Fix not yet verified there._
 - **Say it.** "Never trust one source of 'we're back online'. The OS listener missed the reconnect, so while offline I ask again on a timer, and the timer only runs while offline."
 - **Term.** Missed event. Polling fallback.
 
+### 6.15 A paid e-book purchase said it failed
+_Covered by `useBookPurchase.test.tsx`. Not yet verified on device._
+
+- **Symptom.** A user bought an e-book or audiobook, the card was charged, and then the app showed "Payment verification timed out", or "Purchase failed" if the connection dropped. A paid user was told the purchase failed.
+- **Cause.** After the Payment Sheet succeeds, the app polls `verify-payment`. Every failure of that poll, a timeout or a dropped request, went to the same `catch` as a real decline. The print checkout already told these apart; the e-book path did not. Also, `isPurchasing` came from RTK Query's in-flight flags, so it went false during each 2 s wait between polls and Buy could be tapped again.
+- **Fix.** Once the card is charged, only a definite `failed` from the server is an error. Anything else calls `onSuccess(false)`, and book detail shows "Payment received, we're confirming your purchase" and refetches. `isPurchasing` is now one `useState` covering the whole flow. A debug `console.log` that printed the whole book on every render was removed from `useBookDetail`. The backend already dedupes e-book orders, so a second tap could never charge twice. Selling e-books through Stripe is still an App Review 3.1.1 risk (`docs/IN_APP_PURCHASES.md`), unchanged here.
+- **Say it.** "After the card is charged, 'I didn't hear back' is not 'it failed'. Only a definite decline from the server is an error; anything else is 'payment received, we're confirming'. I copied the rule the print checkout already had."
+- **Term.** Unknown outcome. Charged but unconfirmed.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

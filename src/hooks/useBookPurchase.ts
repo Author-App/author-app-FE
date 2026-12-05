@@ -1,4 +1,4 @@
-import { useCallback, useRef, useEffect } from 'react';
+import { useCallback, useRef, useEffect, useState } from 'react';
 import { useStripe } from '@stripe/stripe-react-native';
 import { useLazyVerifyPaymentQuery, useCreateOrderMutation } from '@/src/store/api/ordersApi';
 import { sentryService } from '@/src/services/sentry';
@@ -8,7 +8,8 @@ const VERIFICATION_POLL_INTERVAL = 2000;
 const MAX_VERIFICATION_ATTEMPTS = 10;
 
 interface UseBookPurchaseOptions {
-  onSuccess?: () => void;
+  /** `isConfirmed` is false when the card was charged but the server has not confirmed it yet */
+  onSuccess?: (isConfirmed: boolean) => void;
   onError?: (message: string) => void;
 }
 
@@ -42,8 +43,10 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   // RTK Query
-  const [createOrder, { isLoading: isCreatingOrder }] = useCreateOrderMutation();
-  const [verifyPayment, { isFetching: isVerifying }] = useLazyVerifyPaymentQuery();
+  const [createOrder] = useCreateOrderMutation();
+  const [verifyPayment] = useLazyVerifyPaymentQuery();
+  // Covers the whole flow, including the waits between polls, so Buy cannot be tapped twice
+  const [isPurchasing, setIsPurchasing] = useState(false);
 
   // Verify payment with polling
   const pollPaymentVerification = useCallback(async (orderId: string): Promise<PaymentStatus> => {
@@ -73,6 +76,7 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
   const purchase = useCallback(async (bookId: string) => {
     // Track payment start
     sentryService.trackPaymentStep('start', { bookId });
+    setIsPurchasing(true);
 
     try {
       // 1. Create order
@@ -112,21 +116,31 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
 
       // 4. Verify payment on backend
       sentryService.trackPaymentStep('verify_payment', { bookId, orderId });
-      await pollPaymentVerification(orderId);
+      // The card is charged now. Only a definite "failed" from the server is an error.
+      let isConfirmed = true;
+      try {
+        await pollPaymentVerification(orderId);
+      } catch (verifyError) {
+        if (verifyError instanceof Error && verifyError.message === 'Payment failed') throw verifyError;
+        isConfirmed = false;
+        sentryService.capturePaymentError(verifyError, 'verify_payment', { bookId, orderId });
+      }
 
       // 5. Success!
       sentryService.trackPaymentStep('success', { bookId, orderId });
-      onSuccessRef.current?.();
+      onSuccessRef.current?.(isConfirmed);
 
     } catch (error) {
       sentryService.capturePaymentError(error, 'error', { bookId });
       const message = error instanceof Error ? error.message : 'Purchase failed';
       onErrorRef.current?.(message);
+    } finally {
+      setIsPurchasing(false);
     }
   }, [createOrder, initPaymentSheet, presentPaymentSheet, pollPaymentVerification]);
 
   return {
-    isPurchasing: isCreatingOrder || isVerifying,
+    isPurchasing,
     purchase,
   };
 }

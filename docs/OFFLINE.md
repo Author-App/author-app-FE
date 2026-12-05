@@ -22,6 +22,7 @@ Branch: `fix/offline-and-poor-connectivity`. Bug details live in `docs/BUG_LOG.m
 | P1.2 | Every logout, an expired session included, deletes downloaded PDFs and MP3s. Paths live in `src/storage/bookFiles.ts`. | 6.11 |
 | P1.3 | `expo-network` feeds RTK Query's `setupListeners`; content APIs refetch on reconnect. "You're offline" full-width strip on signed-in screens. While offline, the state is checked again every 5 s, because the OS listener can miss a reconnect. | 6.12, 6.14 |
 | P1.4 | Pay and Buy are blocked offline with an honest label; checkout re-quotes on reconnect. Read Now and print Order still work. | 6.13 |
+| P1.4b | A charged e-book or audiobook purchase whose confirmation times out or drops says "Payment received", not an error. Only a definite `failed` is an error. Buy stays busy for the whole flow. | 6.15 |
 
 ### How P1.1 works today, and what will replace part of it
 
@@ -75,7 +76,6 @@ We persist only what is read-only, shown on launch, and still safe when a few da
 
 ## Later
 
-- **P1.4b** An e-book purchase that was charged but not confirmed must not show an error. The print path already handles it with `isConfirmed`.
 - **P1.5** Retry GET requests only, with backoff.
 - **P1.6** An idempotency key for print orders. The app sends `Idempotency-Key` per quote; the backend stores it per user, checks the request body, passes it to Stripe, and cleans up after 24 h.
 - **P1.7** Stream audiobooks while they download in the background.
