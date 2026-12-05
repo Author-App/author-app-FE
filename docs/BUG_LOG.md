@@ -628,6 +628,15 @@ _(not yet verified on device)_
 - **Say it.** "React Native has no browser online event, so I connected the OS network listener to RTK Query myself. Only a real change of state refetches, so a network switch does not hit every endpoint, and the banner reads the same flag the refetch uses."
 - **Term.** Reconnect refetch. Single source of truth.
 
+### 6.13 Checkout blamed the address when the phone was offline
+_(not yet verified on device)_
+
+- **Symptom.** Offline, the print checkout's Pay said "Enter shipping details" with the address filled in. After reconnecting it stayed disabled until a field was edited. The e-book Buy button ran and showed a raw "Network request failed" alert.
+- **Cause.** The quote is requested by hand, not by a query, so `refetchOnReconnect` never covers it. Nothing in either Pay path knew about the network.
+- **Fix.** `useIsOnline()` (`src/hooks/useIsOnline.ts`) reads RTK Query's `online` flag. Checkout skips the quote while offline and requests it again when the connection returns; `canPay` needs `isOnline`, and the label says "You're offline". Book detail disables Buy offline and guards the press, because RNTL still fires `onPress` on a disabled `NeonButton`. Read Now and print Order still work offline. No card could be charged offline before either: the order is created on the server first.
+- **Say it.** "Offline payment was already safe, because the server creates the order first. The bug was honesty: the button blamed the user's address. I put the network into the Pay rule and re-quoted on reconnect, and I kept reading downloaded books available."
+- **Term.** Graceful degradation.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

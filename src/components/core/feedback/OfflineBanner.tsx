@@ -3,11 +3,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { XStack } from 'tamagui';
 
 import UText from '@/src/components/core/text/uText';
-import { useAppSelector } from '@/src/store/hooks';
+import { useIsOnline } from '@/src/hooks/useIsOnline';
 
 export default function OfflineBanner() {
-  // RTK Query's own flag, set by listenToNetwork, so the banner and the refetch never disagree
-  const isOnline = useAppSelector((state) => state.homeApi.config.online);
+  const isOnline = useIsOnline();
   const { top } = useSafeAreaInsets();
 
   if (isOnline) return null;
