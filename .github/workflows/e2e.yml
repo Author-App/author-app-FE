@@ -20,7 +20,9 @@ jobs:
   detox-ios:
     name: Detox on iOS simulator
     runs-on: macos-latest
-    timeout-minutes: 60
+    # The Release build alone takes 38 to 47 minutes, and the simulator boot
+    # 4 to 6. At 60 the job was killed before the test started.
+    timeout-minutes: 90
 
     env:
       # Inlined into the JS bundle at BUILD time, not read at test time.
