@@ -583,6 +583,15 @@ _(not yet verified on device)_
 - **Say it.** "No answer is not the same as a rejection. Only the server saying no to the refresh token should end a session. Everything else keeps the user signed in and lets them retry."
 - **Term.** Transport error versus auth error. Captive portal.
 
+### 6.9 A slow network showed a spinner for a minute
+_(not yet verified on device)_
+
+- **Symptom.** On a weak signal, screens and the app start waited about 60 s before any error, and "Request timed out" never appeared.
+- **Cause.** No request had a timeout, so the OS default applied. The token refresh also existed twice, a raw `fetch` at startup and a copy in `baseQuery`, and they had already drifted apart (6.8).
+- **Fix.** `fetchBaseQuery` gets `timeout: REQUEST_TIMEOUT_MS` (15 s) in `baseQuery` and `authApi`; the two image uploads get `UPLOAD_TIMEOUT_MS` (60 s). Both live in `src/store/api/requestTimeouts.ts`. One `refreshSession` (`src/store/api/refreshSession.ts`) now serves startup and `baseQuery`, with the same 15 s limit through an `AbortController`.
+- **Say it.** "Without a timeout the OS decides how long a user waits. I set 15 s for normal calls and a minute for uploads, and merged two copies of the token refresh so the rule lives in one place."
+- **Term.** Request timeout. `AbortController`. Single source of truth.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

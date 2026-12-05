@@ -2,15 +2,17 @@ import { fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { Toast } from '@/src/components/core/toast/toast';
 import { ENV } from '@/src/config/env';
 import type { RootState } from '@/src/store';
-import { logOut, updateTokens } from '@/src/store/slices/authSlice';
-import { getAuthTokens, saveAuthTokens } from '@/src/storage/authStorage';
-import type { RefreshResponse } from '@/src/types/api/auth.types';
+import { logOut } from '@/src/store/slices/authSlice';
+import { getAuthTokens } from '@/src/storage/authStorage';
+import { refreshSession } from '@/src/store/api/refreshSession';
+import { REQUEST_TIMEOUT_MS } from '@/src/store/api/requestTimeouts';
 
 let isRefreshing = false;
 let refreshPromise: Promise<boolean> | null = null;
 
 const baseQuery = fetchBaseQuery({
   baseUrl: ENV.API_BASE_URL,
+  timeout: REQUEST_TIMEOUT_MS,
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth.token;
     if (token) {
@@ -22,10 +24,7 @@ const baseQuery = fetchBaseQuery({
 });
 
 
-async function performTokenRefresh(
-  api: Parameters<typeof baseQuery>[1],
-  extraOptions: Parameters<typeof baseQuery>[2]
-): Promise<boolean> {
+async function performTokenRefresh(api: Parameters<typeof baseQuery>[1]): Promise<boolean> {
   const authState = (api.getState() as RootState).auth;
 
   // Try Redux first, fallback to SecureStore
@@ -55,62 +54,15 @@ async function performTokenRefresh(
     return false;
   }
 
-  const refreshResult = await baseQuery(
-    {
-      url: '/auth/refresh',
-      method: 'POST',
-      headers: { 'x-refresh': refreshToken },
-      body: {},
-    },
-    api,
-    extraOptions
-  );
-
-
-  if (refreshResult?.error) {
-    // Only a rejected refresh token ends the session; offline or a 5xx keeps it for the next try
-    if (refreshResult.error.status !== 401) return false;
-    api.dispatch(logOut());
+  const outcome = await refreshSession(api.dispatch, refreshToken, userId);
+  if (outcome === 'rejected') {
     Toast.show({
       type: 'error',
       text1: 'Session expired',
       text2: 'Please login again',
     });
-    return false;
   }
-
-  const apiResponse = refreshResult?.data as { data?: { session?: RefreshResponse } } | undefined;
-  const session = apiResponse?.data?.session;
-  const newAccessToken = session?.access;
-  const newRefreshToken = session?.refresh;
-
-  if (newAccessToken && newRefreshToken) {
-
-    api.dispatch(
-      updateTokens({
-        access: newAccessToken,
-        refresh: newRefreshToken,
-      })
-    );
-
-    if (userId) {
-      try {
-        await saveAuthTokens(newRefreshToken, userId);
-      } catch (error) {
-        console.error('[baseQuery] Failed to save tokens:', error);
-      }
-    }
-
-    return true;
-  } else {
-    api.dispatch(logOut());
-    Toast.show({
-      type: 'error',
-      text1: 'Session expired',
-      text2: 'Please login again',
-    });
-    return false;
-  }
+  return outcome === 'refreshed';
 }
 
 export const baseQueryWithReauth = async (
@@ -135,7 +87,7 @@ export const baseQueryWithReauth = async (
     }
 
     isRefreshing = true;
-    refreshPromise = performTokenRefresh(api, extraOptions);
+    refreshPromise = performTokenRefresh(api);
 
     try {
       const success = await refreshPromise;

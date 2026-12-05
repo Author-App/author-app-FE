@@ -5,12 +5,11 @@
 
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { ENV } from '@/src/config/env';
-import { getAuthTokens, saveAuthTokens } from '@/src/storage/authStorage';
-import { updateTokens, logOut } from '@/src/store/slices/authSlice';
+import { getAuthTokens } from '@/src/storage/authStorage';
+import { logOut } from '@/src/store/slices/authSlice';
+import { refreshSession } from '@/src/store/api/refreshSession';
 import { selectAuthToken, selectIsLoggedIn } from '@/src/store/selectors/authSelectors';
 import type { RootState } from '@/src/store';
-import type { RefreshResponse } from '@/src/types/api/auth.types';
 
 type InitStatus = 'idle' | 'initializing' | 'ready' | 'unauthenticated' | 'offline';
 
@@ -49,46 +48,8 @@ export const useAuthInitialization = () => {
           return;
         }
 
-        // Try to refresh the token
-        const response = await fetch(`${ENV.API_BASE_URL}/auth/refresh`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json',
-            'x-refresh': storedTokens.refreshToken,
-          },
-          body: JSON.stringify({}),
-        });
-
-        // Only a rejected refresh token ends the session; no answer, a 5xx or a captive portal keeps it
-        if (response.status === 401) {
-          dispatch(logOut());
-          setStatus('unauthenticated');
-          return;
-        }
-
-        const data = response.ok ? await response.json() : null;
-        const session = data?.data?.session as RefreshResponse | undefined;
-        const newAccessToken = session?.access;
-        const newRefreshToken = session?.refresh;
-
-        if (newAccessToken && newRefreshToken) {
-          // Update Redux state
-          dispatch(updateTokens({
-            access: newAccessToken,
-            refresh: newRefreshToken,
-          }));
-
-          // Save new refresh token to SecureStore
-          const userIdToUse = userId || storedTokens.userId;
-          if (userIdToUse) {
-            await saveAuthTokens(newRefreshToken, userIdToUse);
-          }
-
-          setStatus('ready');
-        } else {
-          setStatus('offline');
-        }
+        const outcome = await refreshSession(dispatch, storedTokens.refreshToken, userId || storedTokens.userId);
+        setStatus(outcome === 'refreshed' ? 'ready' : outcome === 'rejected' ? 'unauthenticated' : 'offline');
       } catch (error) {
         console.error('[useAuthInitialization] Error:', error);
         setStatus('offline');

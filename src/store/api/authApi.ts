@@ -17,11 +17,13 @@ import type {
   VerifyCodeRequest,
   ResetPasswordRequest,
 } from '@/src/types/api/auth.types';
+import { REQUEST_TIMEOUT_MS } from '@/src/store/api/requestTimeouts';
 
 export const authApi = createApi({
   reducerPath: 'authApi',
   baseQuery: fetchBaseQuery({
     baseUrl: ENV.API_BASE_URL,
+    timeout: REQUEST_TIMEOUT_MS,
     prepareHeaders: (headers) => {
       headers.set('Accept', 'application/json');
       return headers;

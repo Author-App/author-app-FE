@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 
 import { useAuthInitialization } from '../useAuthInitialization';
-import { makeAuthStore } from '@/src/test-utils/authStore';
+import { makeAuthStore, mockFetchNeverAnswers } from '@/src/test-utils/authStore';
 
 const savedSession = { isLoggedIn: true, token: null, refreshToken: null, user: null };
 
@@ -57,5 +57,21 @@ describe('useAuthInitialization', () => {
 
     await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
     expect(store.getState().auth.token).toBe('new-access');
+  });
+});
+
+describe('useAuthInitialization on a dead connection', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('shows offline once the startup refresh has waited 15 seconds', async () => {
+    mockFetchNeverAnswers();
+    const { result } = startApp();
+
+    await act(() => jest.advanceTimersByTimeAsync(14_999));
+    expect(result.current.isOffline).toBe(false);
+
+    await act(() => jest.advanceTimersByTimeAsync(1));
+    expect(result.current.isOffline).toBe(true);
   });
 });

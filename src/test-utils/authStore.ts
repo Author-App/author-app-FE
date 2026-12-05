@@ -59,3 +59,14 @@ export const mockFetchRoutes = (routes: Route[]) => {
 
   return { fetchMock, release };
 };
+
+// Hangs like a dead connection until the request's own signal aborts it.
+export const mockFetchNeverAnswers = () => {
+  globalThis.fetch = jest.fn(
+    (input: RequestInfo, init?: RequestInit) =>
+      new Promise((_, reject) => {
+        const signal = init?.signal ?? (input as Request).signal;
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      })
+  ) as unknown as typeof fetch;
+};

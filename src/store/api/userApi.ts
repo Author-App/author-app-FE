@@ -1,5 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { baseQueryWithReauth } from './baseQuery';
+import { UPLOAD_TIMEOUT_MS } from './requestTimeouts';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
   GetMeResponse,
@@ -50,6 +51,7 @@ export const userApi = createApi({
         url: '/profile/upload-image',
         method: 'POST',
         body: formData,
+        timeout: UPLOAD_TIMEOUT_MS,
       }),
       invalidatesTags: ['User'],
     }),
