@@ -21,7 +21,8 @@ export function useAudiobookPlayer(bookId: string | undefined) {
   // Audio state
   const [audioUrl, setAudioUrl] = useState<string | undefined>();
   const [initialPosition, setInitialPosition] = useState(0);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isCheckingDisk, setIsCheckingDisk] = useState(false);
+  const [hasFinishedDownload, setHasFinishedDownload] = useState(false);
 
   // Progress tracking
   const hasSavedRef = useRef(false);
@@ -31,7 +32,6 @@ export function useAudiobookPlayer(bookId: string | undefined) {
   const {
     data,
     isLoading,
-    isFetching,
     isError,
     refetch,
   } = useGetBookDetailQuery(bookId!, {
@@ -100,15 +100,17 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     }
   }, [book?.progress?.currentPositionSec]);
 
-  // Online: download once, then play from disk. Offline: play only a book this account downloaded.
+  // Online: play the file if it is on disk, else stream and download it for next time. Offline: play only a book this account downloaded.
   useEffect(() => {
     if (!bookId || (!masterUrl && !isError)) return;
 
     let mounted = true;
     const fileUri = audiobookPath(bookId);
+    // Never swap the source mid-play: a newly signed link or a finished download waits for the next open
+    const play = (uri: string) => setAudioUrl((current) => current ?? uri);
 
     const setupAudio = async () => {
-      setIsDownloading(true);
+      setIsCheckingDisk(true);
 
       try {
         const info = await FileSystem.getInfoAsync(fileUri);
@@ -119,24 +121,27 @@ export function useAudiobookPlayer(bookId: string | undefined) {
           if (!mounted) return;
           if (downloaded) {
             setDownloadedBook(downloaded);
-            setAudioUrl(fileUri);
+            play(fileUri);
           } else {
             setHasNoLocalCopy(true);
           }
           return;
         }
 
-        if (!isOnDisk) await downloadFile(masterUrl, fileUri);
-        if (mounted) setAudioUrl(fileUri);
+        if (isOnDisk) return play(fileUri);
+
+        play(masterUrl);
+        downloadFile(masterUrl, fileUri).then(
+          () => setHasFinishedDownload(true),
+          (err) => console.warn('[useAudiobookPlayer] Download failed, still streaming:', err)
+        );
       } catch (err) {
         console.error('Audio setup error:', err);
         if (!mounted) return;
-        if (masterUrl) setAudioUrl(masterUrl);
+        if (masterUrl) play(masterUrl);
         else setHasNoLocalCopy(true);
       } finally {
-        if (mounted) {
-          setIsDownloading(false);
-        }
+        if (mounted) setIsCheckingDisk(false);
       }
     };
 
@@ -147,9 +152,10 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     };
   }, [bookId, masterUrl, isError]);
 
+  // Saved from an effect, so a download that ends after the player closed (or after logout) saves nothing
   useEffect(() => {
-    if (apiBook && bookId && audioUrl === audiobookPath(bookId)) saveDownloadedBook(apiBook);
-  }, [apiBook, bookId, audioUrl]);
+    if (apiBook && bookId && (hasFinishedDownload || audioUrl === audiobookPath(bookId))) saveDownloadedBook(apiBook);
+  }, [apiBook, bookId, audioUrl, hasFinishedDownload]);
 
   // Format duration for display
   const formattedDuration = (() => {
@@ -169,9 +175,7 @@ export function useAudiobookPlayer(bookId: string | undefined) {
     initialPosition,
     formattedDuration,
     // Loading states
-    isLoading: isLoading || isDownloading,
-    isFetching,
-    isDownloading,
+    isLoading: isLoading || isCheckingDisk,
     isAudioReady: !!audioUrl,
     // Error states
     isError: isError && hasNoLocalCopy,

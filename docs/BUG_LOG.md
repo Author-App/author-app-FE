@@ -673,6 +673,15 @@ _Covered by `usePrintCheckout.test.tsx` and `useBookPurchase.test.tsx`. Not yet 
 - **Say it.** "A closed payment sheet is not proof that nothing was charged. Stripe keeps a failed confirm inside the sheet, so closing it says 'canceled' even after a charge. Before I let the user pay again, I ask Stripe for the PaymentIntent's status. If I can't ask, I warn instead of staying silent."
 - **Term.** Unknown outcome. Double charge. Source of truth.
 
+### 6.18 An audiobook played only after the whole file had downloaded
+_Covered by `useAudiobookPlayer.test.tsx` and `downloadFile.test.ts`. Streaming is not yet verified on device._
+
+- **Symptom.** Opening an audiobook online for the first time showed a spinner until the whole MP3 had downloaded, often 100 MB or more. On a weak connection the user waited minutes before hearing anything. If the network dropped mid-download, the spinner could stay forever.
+- **Cause.** The player awaited `downloadFile` before setting `audioUrl`, and streamed the link only when the download threw. On iOS, `createDownloadResumable` defaults to a background session, which keeps retrying instead of failing when the network is down, so the await never ended. The download was also never shared: opening the player twice, or a refetch bringing a newly signed link, started a second download on the same `.download` file, and one could delete the other's temp file.
+- **Fix.** Online with no file on disk, the player streams the link at once and starts the download without waiting for it. The source is set once (`setAudioUrl(current => current ?? uri)`), so a new link or a finished download never swaps it mid-play; the file plays from the next open. The downloaded record is saved from an effect when the download finishes, so a download that ends after the player closed, or after logout, saves nothing; the next online open saves it. `downloadFile` keeps one download in flight per path, and a second call joins it. The temp file, the `200` check and the move are unchanged (3.4, 3.5). Leaving the player keeps the download going, it runs in the background, on any network, and a half download starts again rather than resuming (product decisions).
+- **Say it.** "Playback should never wait for a cache. I stream the link at once and fill the cache in the background, and I never swap the source mid-play, because that makes the audio jump. The offline copy only counts once it is complete, and two callers asking for the same file share one download."
+- **Term.** Stream while caching. Request deduplication. Background session.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

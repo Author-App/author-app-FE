@@ -1,4 +1,4 @@
-export type DownloadAnswer = { status: number; body: string; dropped?: boolean };
+export type DownloadAnswer = { status: number; body: string; dropped?: boolean; wait?: Promise<void> };
 
 export const disk = new Map<string, string>();
 export const server: { answer: DownloadAnswer } = { answer: { status: 200, body: '' } };
@@ -17,6 +17,7 @@ export const fakeFileSystem = {
   },
   createDownloadResumable: (_url: string, uri: string) => ({
     downloadAsync: async () => {
+      await server.answer.wait;
       disk.set(uri, server.answer.body);
       if (server.answer.dropped) throw new Error('The network connection was lost.');
       return { status: server.answer.status };

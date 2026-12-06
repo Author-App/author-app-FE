@@ -1,7 +1,19 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
+const inFlight = new Map<string, Promise<void>>();
+
+// Two downloads to one path would share the .download file, so a second call joins the first
+export function downloadFile(url: string, fileUri: string, onProgress?: (percent: number) => void) {
+  const running = inFlight.get(fileUri);
+  if (running) return running;
+
+  const download = downloadToPath(url, fileUri, onProgress).finally(() => inFlight.delete(fileUri));
+  inFlight.set(fileUri, download);
+  return download;
+}
+
 // downloadAsync resolves on an HTTP error, so only a complete 200 is moved into the cached path
-export async function downloadFile(url: string, fileUri: string, onProgress?: (percent: number) => void) {
+async function downloadToPath(url: string, fileUri: string, onProgress?: (percent: number) => void) {
   const tempUri = `${fileUri}.download`;
   await FileSystem.makeDirectoryAsync(fileUri.slice(0, fileUri.lastIndexOf('/') + 1), { intermediates: true });
 

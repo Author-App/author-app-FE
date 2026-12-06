@@ -25,6 +25,7 @@ Branch: `fix/offline-and-poor-connectivity`. Bug details live in `docs/BUG_LOG.m
 | P1.4b | A charged e-book or audiobook purchase whose confirmation times out or drops says "Payment received", not an error. Only a definite `failed` is an error. Buy stays busy for the whole flow. | 6.15 |
 | P1.5 | GET requests retry twice with backoff on no answer or a `5xx`. Never a write, a timeout, a 4xx, or while offline. The two payment polls opt out. | 6.16 |
 | P1.6 | A closed or failed Payment Sheet asks Stripe for the PaymentIntent before doing anything. Charged follows the success path; unknown warns "don't pay again". Print's Pay stays busy for the whole flow. | 6.17 |
+| P1.7 | An audiobook streams at once and downloads in the background; the file plays from the next open, never swapped mid-play. The offline record is saved only when the download completes while the player is open. One download per file at a time. _(not yet verified on device)_ | 6.18 |
 
 ### How P1.1 works today, and what will replace part of it
 
@@ -79,7 +80,6 @@ We persist only what is read-only, shown on launch, and still safe when a few da
 ## Later
 
 - **Backend, later.** Reuse the same print order on retry: the app sends an `Idempotency-Key` per quote, and the backend stores it per user, checks the request body, passes it to Stripe, and cleans up after 24 h. P1.6 stops the app from inviting a second payment; this would make a second payment impossible.
-- **P1.7** Stream audiobooks while they download in the background.
 
 ## How to test it
 
