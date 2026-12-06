@@ -778,6 +778,16 @@ _(not yet verified on device)_
 - **Say it.** "Turning synchronisation off fixed one screen, but the screen before it had the same endless animation. I moved the switch to the first step instead of chasing it screen by screen. Separately, some runs looked cancelled. That was the job timeout: the build alone took most of the hour."
 - **Term.** Detox synchronisation. Job timeout (`timeout-minutes`).
 
+### 9.8 After 9.7 the E2E failed in two new ways, and leaked the password
+
+_(not yet verified in CI)_
+
+- **Symptom.** On 5 Dec the failure screenshot showed Home, logged in, yet the test hit `Exceeded timeout of 120000 ms`. On 6 Dec it failed on `login-email` with the login form fully drawn in the screenshot.
+- **Cause.** Three things. On 5 Dec the login worked, but the optional `system.element(by.system.label('Not Now')).tap()` for the Save Password sheet waited for a sheet that never came, so the `catch` never ran and the test ran out of time. On 6 Dec the CI simulator, which has no GPU, was so loaded that one screen change took over 10 s: Detox's status query got no answer in 5 s and a screenshot took 42 s. Separately, `detox.log` records every `typeText` value, and it was uploaded as an artifact of a public repo.
+- **Fix.** The system tap is gone; Home is checked with `toExist()`, which passes under the sheet. Synchronisation is off from `launchApp`, the login wait is 30 s and the test timeout 240 s. The artifact upload skips `detox.log` and `detox.trace.json`.
+- **Say it.** "Each fix revealed the next step, because the test had never got past one line. The last two problems were an optional system alert that blocked instead of failing, and a CI simulator so slow that my timeouts were tuned for my laptop, not for CI. Reading the failure screenshot was the turning point: one showed Home, logged in, so the app was fine and the test was wrong."
+- **Term.** Optional UI in E2E. Environment-dependent timeouts. Secrets in CI artifacts.
+
 ---
 
 ## 10. Toolchain upgrades (Xcode 27, Expo SDK 55)

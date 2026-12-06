@@ -15,6 +15,7 @@ module.exports = {
 
   // One device, so one worker. Real taps take real seconds.
   maxWorkers: 1,
-  testTimeout: 120000,
+  // Three 30 s waits plus slow typing on a CI simulator overran 120 s.
+  testTimeout: 240000,
   verbose: true,
 };

@@ -155,11 +155,13 @@ Do not re-argue these.
 | `pnpm e2e:build` | compiles a Release build. Needed after any app source change. |
 | `pnpm e2e:test` | runs the flow. No rebuild needed if only `e2e/` changed. |
 
-**Three Detox traps already hit here, all real:**
+**Five Detox traps already hit here, all real:**
 
 1. **Hittability.** Detox refuses to tap a view a finger could not reach. The Sign In button is covered by the keyboard, so the test submits with `tapReturnKey()` instead. RNTL would have pressed it happily, because RNTL has no keyboard and no screen.
-2. **Synchronisation.** Detox waits for the app to be idle before every match. `HeroBanner` runs `setInterval(4000)` forever, so idle never comes and `waitFor` times out while the screen looks correct. The login screen's Reanimated loops (`NeonButton` scan, wordmark glitch) do the same. Onboarding runs the same loops (wordmark glitch, `NeonButton` scan), so `device.disableSynchronization()` is the first line of the test, before any match, with an explicit `waitFor` on every step (BUG_LOG 9.6, 9.7).
+2. **Synchronisation.** Detox waits for the app to be idle before every match. Onboarding and Login run endless Reanimated loops and Home runs `HeroBanner`'s `setInterval`, so idle never comes. The app launches with `launchArgs: { detoxEnableSynchronization: 0 }` and every step uses `waitFor`. A timeout that moves to a different line each run is this, not an app bug (BUG_LOG 9.6 to 9.8).
 3. **Keychain.** `expo-secure-store` writes to the iOS keychain, which survives an app reinstall. Without `device.clearKeychain()` the app can boot already logged in and the test proves nothing.
+4. **System alerts.** `system.element(...).tap()` waits for the element instead of failing, so a `try/catch` around an optional iOS sheet (Save Password) hangs until the Jest timeout. Assert with `toExist()` under the sheet instead.
+5. **Secrets in artifacts.** `detox.log` and `detox.trace.json` record every `typeText` value. The repo is public, so `e2e.yml` never uploads those two files.
 
 **One animation system: Reanimated.** Never use Tamagui's `animation` prop on views (`animation="quick"` and similar). Its driver is React Native's old `Animated`, which updates views with `setNativeProps` from the JS thread and crashed the app when it collided with Reanimated (BUG_LOG 5.6). `pressStyle` without `animation` is fine, it just applies instantly. The only exception is `Sheet`, which needs the driver. Toasts are our own `Toast`/`ToastHost` (`src/components/core/toast/toast.tsx`) on Reanimated; `react-native-toast-message` was removed because its Android slide used the JS driver.
 

@@ -78,5 +78,10 @@ jobs:
         if: failure()
         with:
           name: detox-artifacts
-          path: artifacts/
+          # detox.log and the trace record every typeText value, so the real
+          # password. Artifacts of a public repo can be downloaded by anyone.
+          path: |
+            artifacts/
+            !artifacts/**/detox.log
+            !artifacts/**/detox.trace.json
           retention-days: 7
