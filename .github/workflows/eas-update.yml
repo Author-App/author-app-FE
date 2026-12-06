@@ -18,6 +18,12 @@ on:
       - '**.md'
       - '.github/**'
       - 'docs/**'
+      # Tests and their config never reach the bundle.
+      - 'e2e/**'
+      - '.detoxrc.js'
+      - 'jest.*'
+      - '**/__tests__/**'
+      - 'src/test-utils/**'
   workflow_dispatch:
 
 concurrency:
