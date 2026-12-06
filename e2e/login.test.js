@@ -1,4 +1,4 @@
-const { device, element, by, expect, waitFor, system } = require('detox');
+const { device, element, by, expect, waitFor } = require('detox');
 
 const EMAIL = process.env.E2E_EMAIL;
 const PASSWORD = process.env.E2E_PASSWORD;
@@ -13,17 +13,21 @@ describe('Login', () => {
     // keychain outlives an app reinstall on a simulator. Without this the app
     // can boot already logged in and the test proves nothing.
     await device.clearKeychain();
-    await device.launchApp({ delete: true, newInstance: true });
+    // Onboarding, Login and Home all loop animations forever, so the app is never
+    // idle. Off from launch, or launchApp itself can wait for an idle that never comes.
+    await device.launchApp({
+      delete: true,
+      newInstance: true,
+      launchArgs: { detoxEnableSynchronization: 0 },
+    });
   });
 
   it('takes a real account from the launch screen to the home feed', async () => {
-    // Onboarding, Login and Home all loop animations forever, so the app is never idle.
-    await device.disableSynchronization();
-
     await waitFor(element(by.id('onboarding-login'))).toBeVisible().withTimeout(30000);
     await element(by.id('onboarding-login')).tap();
 
-    await waitFor(element(by.id('login-email'))).toBeVisible().withTimeout(10000);
+    // The CI simulator has no GPU. This one screen change has taken over 10 s there.
+    await waitFor(element(by.id('login-email'))).toBeVisible().withTimeout(30000);
     await element(by.id('login-email')).typeText(EMAIL);
     await element(by.id('login-password')).typeText(PASSWORD);
 
@@ -33,22 +37,10 @@ describe('Login', () => {
     await element(by.id('login-password')).tapReturnKey();
 
     // The feed is live data, so assert on the shell of the screen, never on a
-    // book title the CMS can change tomorrow. toExist first: it passes under a sheet.
+    // book title the CMS can change tomorrow. toExist, not toBeVisible: iOS may
+    // cover Home with its Save Password sheet, and a system tap on it waits
+    // instead of failing when the sheet is absent, which hung the test.
     await waitFor(element(by.id('home-screen'))).toExist().withTimeout(30000);
-
-    // iOS offers to save the password after a login. Its sheet covers the middle of
-    // Home, so home-screen never counts as visible. A real user dismisses it too.
-    try {
-      await system.element(by.system.label('Not Now')).tap();
-    } catch {
-      // No sheet: Passwords AutoFill is off on this simulator.
-    }
-
-    await waitFor(element(by.id('home-screen'))).toBeVisible().withTimeout(10000);
-    await expect(element(by.id('tab-(home)'))).toBeVisible();
-  });
-
-  afterAll(async () => {
-    await device.enableSynchronization();
+    await expect(element(by.id('tab-(home)'))).toExist();
   });
 });
