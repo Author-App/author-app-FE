@@ -682,6 +682,16 @@ _Covered by `useAudiobookPlayer.test.tsx` and `downloadFile.test.ts`. Streaming 
 - **Say it.** "Playback should never wait for a cache. I stream the link at once and fill the cache in the background, and I never swap the source mid-play, because that makes the audio jump. The offline copy only counts once it is complete, and two callers asking for the same file share one download."
 - **Term.** Stream while caching. Request deduplication. Background session.
 
+### 6.19 An e-book download that ended after logout saved the record for the next account
+_Covered by `useEbookReader.test.tsx`. Found in code review, not seen on a device._
+
+- **Symptom.** Not reported. The path: user A opens an e-book, closes the reader and logs out before the download ends. Logout deletes the book folders and records (6.11). The download keeps going, moves the PDF back into place and saves the record. User B logs in on the same phone, goes offline, and Library lists and opens user A's book.
+- **Cause.** In `useEbookReader`, `saveDownloadedBook` ran after the download and before the `if (cancelled) return` check. Every other step after an `await` checked first. No test covered the online path, so even deleting the save line left the suite green.
+- **Fix.** The `cancelled` check moved above `saveDownloadedBook`. A download that ends after the reader closed leaves the PDF on disk with no record, so it never opens offline; the next online open confirms access with the API, skips the download and saves the record. Logout deletes the orphan file. Two tests: an open reader saves the record, a closed one saves nothing. The closed one was red before the fix. The audiobook does not have this bug since 6.18, because it saves from an effect.
+- **Known limits.** An expired session logs out while the reader is open: the keys are cleared before the navigation unmounts the reader, so a download ending in that one render still saves. Reopening the reader during a download joins it (6.18), and its percent stays at 0 until the end.
+- **Say it.** "Work that finishes late must check it still has the right to write. My download kept running after the user left and logged out, then saved a record the next account could see. I moved the check before the write and tested both sides: open saves, closed does not."
+- **Term.** Race condition. Stale write. Cancellation.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

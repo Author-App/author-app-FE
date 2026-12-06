@@ -131,8 +131,9 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
           await downloadFile(bookData.master, fileUri, (percent) => !cancelled && setDownloadPercent(percent));
         }
 
-        await saveDownloadedBook(bookData);
+        // A download that ends after the reader closed, or after logout, must not save the record
         if (cancelled) return;
+        await saveDownloadedBook(bookData);
         setLocalPdfUri(fileUri);
         setStatus('ready');
       } catch (err) {
