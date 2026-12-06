@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Action, Reducer, UnknownAction } from '@reduxjs/toolkit';
 import { QueryStatus } from '@reduxjs/toolkit/query';
-import { createTransform, persistReducer, REHYDRATE } from 'redux-persist';
+import { createTransform, KEY_PREFIX, persistReducer, REHYDRATE } from 'redux-persist';
 
 // Bump when the response shape of a persisted endpoint changes. A mismatch drops the saved cache.
 export const API_CACHE_VERSION = 1;
@@ -58,8 +58,11 @@ const fromSaved = (queries: Queries) => {
 
 const queriesTransform = createTransform<Queries, Queries>(toSaved, fromSaved, { whitelist: ['queries'] });
 
-export const persistApiReducer = <S, A extends Action>(reducerPath: string, reducer: Reducer<S, A>) =>
-  persistReducer(
+export const persistedApiKeys = new Set<string>();
+
+export const persistApiReducer = <S, A extends Action>(reducerPath: string, reducer: Reducer<S, A>) => {
+  persistedApiKeys.add(`${KEY_PREFIX}${reducerPath}`);
+  return persistReducer(
     {
       key: reducerPath,
       storage: AsyncStorage,
@@ -72,6 +75,7 @@ export const persistApiReducer = <S, A extends Action>(reducerPath: string, redu
     },
     reducer
   );
+};
 
 export const rehydrateApiCache = <S>(action: UnknownAction, { reducerPath }: { reducerPath: string }) =>
   action.type === REHYDRATE && action.key === reducerPath && action.payload

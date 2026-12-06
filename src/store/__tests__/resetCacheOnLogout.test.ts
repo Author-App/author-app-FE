@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { configureStore } from '@reduxjs/toolkit';
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { waitFor } from '@testing-library/react-native';
+import { persistStore, type Persistor } from 'redux-persist';
+import { persistApiReducer } from '../apiCache';
 import { resetCacheOnLogout } from '../resetCacheOnLogout';
 import { homeApi } from '@/src/store/api/homeApi';
 import authSlice, { logOut, updateTokens } from '@/src/store/slices/authSlice';
@@ -93,5 +95,58 @@ describe('book storage on logout', () => {
 
   it('keeps everything that is not about books', async () => {
     expect(await AsyncStorage.getAllKeys()).toEqual(['@app/lastUpdateId', 'persist:author_app_v2']);
+  });
+});
+
+describe('saved API cache on logout', () => {
+  const HOME_KEY = `persist:${homeApi.reducerPath}`;
+
+  const makePersistedStore = () =>
+    configureStore({
+      reducer: combineReducers({
+        auth: authSlice,
+        [homeApi.reducerPath]: persistApiReducer(homeApi.reducerPath, homeApi.reducer),
+      }),
+      middleware: (getDefaultMiddleware) =>
+        getDefaultMiddleware({ serializableCheck: false })
+          .prepend(resetCacheOnLogout.middleware)
+          .concat(homeApi.middleware),
+    });
+
+  const savedQueries = async () =>
+    JSON.parse(JSON.parse((await AsyncStorage.getItem(HOME_KEY)) ?? '{}').queries ?? '{}');
+
+  let store: ReturnType<typeof makePersistedStore>;
+  let persistor: Persistor;
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    store = makePersistedStore();
+    persistor = await new Promise<Persistor>((resolve) => {
+      const p = persistStore(store, null, () => resolve(p));
+    });
+    store.dispatch(homeApi.util.upsertQueryData('getHomeFeed', undefined, feedOf('Ali')));
+    await waitFor(async () => expect(Object.keys(await savedQueries())).toHaveLength(1));
+  });
+
+  afterEach(() => {
+    persistor.pause();
+    store.dispatch(homeApi.util.resetApiState());
+  });
+
+  it('deletes the last account’s saved queries, even if the app is killed before redux-persist writes', async () => {
+    // Pausing stops every later write, as a kill would.
+    persistor.pause();
+    store.dispatch(logOut());
+
+    await waitFor(async () => expect(await AsyncStorage.getItem(HOME_KEY)).toBeNull());
+  });
+
+  it('never writes the last account’s queries back after the removal', async () => {
+    store.dispatch(logOut());
+    await waitFor(async () => expect(await AsyncStorage.getItem(HOME_KEY)).toBeNull());
+    await persistor.flush();
+
+    expect(await savedQueries()).toEqual({});
   });
 });
