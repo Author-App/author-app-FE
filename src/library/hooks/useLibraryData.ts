@@ -37,8 +37,6 @@ export const useLibraryData = () => {
     if (isError) getDownloadedBooks().then(setDownloads);
   }, [isError]);
 
-  const isShowingDownloads = isError && downloads.length > 0;
-
   // Select data from cache using memoized selectors
   const allBooks = useAppSelector(selectBooksSortedByDate);
   const ownedBooks = useAppSelector(selectOwnedBooks);
@@ -46,6 +44,9 @@ export const useLibraryData = () => {
   const audiobooks = useAppSelector(selectAudiobooks);
   const hardcovers = useAppSelector(selectHardcovers);
   const paperbacks = useAppSelector(selectPaperbacks);
+
+  // Cached books open through the detail screen; downloads only cover a start with no cache
+  const isShowingDownloads = isError && allBooks.length === 0 && downloads.length > 0;
 
   const books: BookResponse[] = useMemo(() => {
     if (isShowingDownloads) {

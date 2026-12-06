@@ -113,14 +113,40 @@ describe('useLibraryData offline', () => {
     expect(result.current.books.map((book) => book.id)).toEqual(['hobbit']);
   });
 
-  it('opens a downloaded book straight in its player, skipping the detail screen', async () => {
+  it('no cached books and a failed request lists the downloaded books and opens the reader', async () => {
     await saveDownloadedBook(hobbit);
     const { result } = renderLibrary({ online: false });
     await waitFor(() => expect(result.current.isShowingDownloads).toBe(true));
+    expect(result.current.books.map((book) => book.id)).toEqual(['hobbit']);
 
     act(() => result.current.navigateToBook(hobbit));
 
     expect(mockPush).toHaveBeenCalledWith('/(app)/audiobookPlayer?bookId=hobbit');
+  });
+
+  it('cached books and a failed request lists the cached books and opens the detail screen', async () => {
+    await saveDownloadedBook(hobbit);
+    const { result } = renderLibrary({ online: false });
+    await act(() =>
+      store.dispatch(
+        libraryApi.util.upsertQueryData('getBooks', {}, {
+          status: 'success',
+          data: { books: [dune], pagination: { total: 1, currentPage: 1, pageSize: 20, hasMore: false } },
+        })
+      )
+    );
+
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.isShowingDownloads).toBe(false);
+    expect(result.current.books.map((book) => book.id)).toEqual(['dune']);
+
+    act(() => result.current.navigateToBook(dune));
+
+    expect(mockPush).toHaveBeenCalledWith('/(app)/book/dune');
   });
 
   it('still shows the error when nothing was downloaded', async () => {
