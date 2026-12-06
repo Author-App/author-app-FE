@@ -25,6 +25,8 @@ These were built and typechecked, but not yet checked on the simulator.
   - Tap quantity up three times fast. The total settles on the last quantity, and the Stripe sheet charges that amount.
   - Enter an address Lulu rejects. The error shows above the button and Pay is disabled.
   - Change the address back and forth. The total always matches the address on screen.
+  - Pay, and turn Wi-Fi off while the sheet confirms. Close the sheet: if the card was charged, the order is confirmed, never Pay again (BUG_LOG 6.17).
+  - Pay stays on its spinner until checkout leaves or shows an error, and cannot be tapped twice.
 - [ ] **Edit Profile and Change Password**
   - Type a new name, then change the photo. The typed name stays.
   - Save Changes is grey until the name differs from the saved one.

@@ -24,6 +24,7 @@ Branch: `fix/offline-and-poor-connectivity`. Bug details live in `docs/BUG_LOG.m
 | P1.4 | Pay and Buy are blocked offline with an honest label; checkout re-quotes on reconnect. Read Now and print Order still work. | 6.13 |
 | P1.4b | A charged e-book or audiobook purchase whose confirmation times out or drops says "Payment received", not an error. Only a definite `failed` is an error. Buy stays busy for the whole flow. | 6.15 |
 | P1.5 | GET requests retry twice with backoff on no answer or a `5xx`. Never a write, a timeout, a 4xx, or while offline. The two payment polls opt out. | 6.16 |
+| P1.6 | A closed or failed Payment Sheet asks Stripe for the PaymentIntent before doing anything. Charged follows the success path; unknown warns "don't pay again". Print's Pay stays busy for the whole flow. | 6.17 |
 
 ### How P1.1 works today, and what will replace part of it
 
@@ -77,7 +78,7 @@ We persist only what is read-only, shown on launch, and still safe when a few da
 
 ## Later
 
-- **P1.6** An idempotency key for print orders. The app sends `Idempotency-Key` per quote; the backend stores it per user, checks the request body, passes it to Stripe, and cleans up after 24 h.
+- **Backend, later.** Reuse the same print order on retry: the app sends an `Idempotency-Key` per quote, and the backend stores it per user, checks the request body, passes it to Stripe, and cleans up after 24 h. P1.6 stops the app from inviting a second payment; this would make a second payment impossible.
 - **P1.7** Stream audiobooks while they download in the background.
 
 ## How to test it
@@ -88,4 +89,4 @@ We persist only what is read-only, shown on launch, and still safe when a few da
 
 ## Say it in an interview
 
-"We made the app offline first in steps. First we stopped the damage: a dropped connection no longer logged people out, requests timed out instead of hanging, and a failed download could not poison the cache. Then we made downloaded books readable with no network. The last step is a persisted cache for chosen read-only endpoints, versioned so an app update cannot load an old shape, and wiped on logout so the next account never sees the last one's data. Money paths stay online only, and anything that charges is idempotent."
+"We made the app offline first in steps. First we stopped the damage: a dropped connection no longer logged people out, requests timed out instead of hanging, and a failed download could not poison the cache. Then we made downloaded books readable with no network. The last step is a persisted cache for chosen read-only endpoints, versioned so an app update cannot load an old shape, and wiped on logout so the next account never sees the last one's data. Money paths stay online only, and when we can't tell whether a card was charged, we never invite a second payment."

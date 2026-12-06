@@ -6,13 +6,22 @@ import { act, renderHook } from '@testing-library/react-native';
 import { useBookPurchase } from '../useBookPurchase';
 import { ordersApi } from '@/src/store/api/ordersApi';
 import authSlice from '@/src/store/slices/authSlice';
+import { UNCONFIRMED_PAYMENT_MESSAGE } from '@/src/services/payment.service';
 
 // Stripe is a third-party SDK: the boundary we fake. Each test sets what the sheet returns.
 const mockInitPaymentSheet = jest.fn();
 const mockPresentPaymentSheet = jest.fn();
+const mockRetrievePaymentIntent = jest.fn();
 jest.mock('@stripe/stripe-react-native', () => ({
-  useStripe: () => ({ initPaymentSheet: mockInitPaymentSheet, presentPaymentSheet: mockPresentPaymentSheet }),
+  useStripe: () => ({
+    initPaymentSheet: mockInitPaymentSheet,
+    presentPaymentSheet: mockPresentPaymentSheet,
+    retrievePaymentIntent: mockRetrievePaymentIntent,
+  }),
 }));
+
+const canceled = { error: { code: 'Canceled', message: 'The payment flow has been canceled' } };
+const paymentIntent = (status: string) => ({ paymentIntent: { status } });
 
 type Reply = { status?: number; body: unknown } | 'offline';
 
@@ -56,6 +65,7 @@ const renderPurchase = () => {
 beforeEach(() => {
   mockInitPaymentSheet.mockResolvedValue({});
   mockPresentPaymentSheet.mockResolvedValue({});
+  mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('RequiresPaymentMethod'));
 });
 
 // Clears RTK Query's cache timers, or Jest waits on them after the run
@@ -84,15 +94,52 @@ describe('useBookPurchase', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it('shows nothing when the user cancels the payment sheet', async () => {
+  it('shows nothing when the user closes the sheet and Stripe has not charged the card', async () => {
     mockFetch([verifyReply('paid')]);
-    mockPresentPaymentSheet.mockResolvedValue({ error: { code: 'Canceled', message: 'The payment flow has been canceled' } });
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
     const { result, onSuccess, onError } = renderPurchase();
 
     await act(() => result.current.purchase('book-1'));
 
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('unlocks the book when the user closes the sheet after Stripe charged the card', async () => {
+    // A confirm that lost its answer stays in the sheet; closing it then says Canceled
+    mockFetch([verifyReply('paid')]);
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
+    mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('Succeeded'));
+    const { result, onSuccess, onError } = renderPurchase();
+
+    await act(() => result.current.purchase('book-1'));
+
+    expect(onSuccess).toHaveBeenCalledWith(true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('unlocks the book when the sheet reports a failure but Stripe charged the card', async () => {
+    mockFetch([verifyReply('paid')]);
+    mockPresentPaymentSheet.mockResolvedValue({ error: { code: 'Failed', message: 'An error occurred' } });
+    mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('Succeeded'));
+    const { result, onSuccess, onError } = renderPurchase();
+
+    await act(() => result.current.purchase('book-1'));
+
+    expect(onSuccess).toHaveBeenCalledWith(true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("warns against paying again when the sheet closes and Stripe can't be asked", async () => {
+    mockFetch([verifyReply('paid')]);
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
+    mockRetrievePaymentIntent.mockResolvedValue({ error: { code: 'Unknown', message: 'The Internet connection appears to be offline.' } });
+    const { result, onSuccess, onError } = renderPurchase();
+
+    await act(() => result.current.purchase('book-1'));
+
+    expect(onError).toHaveBeenCalledWith(UNCONFIRMED_PAYMENT_MESSAGE);
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it('shows an error and never opens the sheet when the order cannot be created', async () => {

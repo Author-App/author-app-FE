@@ -664,6 +664,15 @@ _Covered by `baseQuery.retry.test.ts`. Not yet verified on device._
 - **Say it.** "Retry only what is safe to repeat and likely to work next time: GETs, on no answer or a server error. A POST can charge or create twice, a 4xx will fail again, and a timeout already cost 15 s. Offline we wait for the reconnect instead."
 - **Term.** Retry with exponential backoff. Idempotent request.
 
+### 6.17 Closing the Payment Sheet after a charge invited a second payment
+_Covered by `usePrintCheckout.test.tsx` and `useBookPurchase.test.tsx`. Not yet verified on device._
+
+- **Symptom.** On a weak connection, a user could pay for a print order, close the Payment Sheet, see nothing, tap Pay again and be charged twice. Print's Pay could also be tapped again while the app was still confirming the first payment.
+- **Cause.** If the network drops while the sheet confirms, Stripe may charge the card, but the sheet shows the error inside itself and stays open. The installed iOS SDK says `.failed` is returned only when the sheet cannot load. Closing the sheet then returns `Canceled`, and our code returned silently. A second Pay creates a new order and a new PaymentIntent, which Stripe charges as a new payment. Neither Stripe SDK retries a confirm whose answer was lost: iOS retries only on `429`, and Android does not retry an `IOException`. Separately, print's `isCreatingOrder` was RTK Query's `isLoading` for `POST /print/orders` only, so it went false before the sheet and the 30 s poll.
+- **Fix.** When the sheet returns `Canceled` or `Failed`, both hooks ask Stripe directly with `retrievePaymentIntent(clientSecret)`, through one shared `readChargeState` (`src/services/payment.service.ts`). `Succeeded` or `Processing` follows the success path. Not paid keeps the old behaviour: silent for a cancel, an error for a failure. If Stripe cannot be asked (offline), the user sees "We couldn't confirm your payment. If your card was charged, don't pay again. Email contact@stanleypaden.com." Stripe is asked, not our server, because the server's order status waits for a webhook. Print's `isCreatingOrder` is now one `useState` covering the whole flow. Print's outer `catch` no longer hides any message containing "canceled": a cancel is handled once, by its Stripe code. For e-books the backend already dedupes orders (6.15), so there the bug was a confusing flow, not a second charge. Reusing the same print order on retry (a real idempotency key) is still the stronger fix, on the backend, later.
+- **Say it.** "A closed payment sheet is not proof that nothing was charged. Stripe keeps a failed confirm inside the sheet, so closing it says 'canceled' even after a charge. Before I let the user pay again, I ask Stripe for the PaymentIntent's status. If I can't ask, I warn instead of staying silent."
+- **Term.** Unknown outcome. Double charge. Source of truth.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

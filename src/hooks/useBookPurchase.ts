@@ -2,6 +2,7 @@ import { useCallback, useRef, useEffect, useState } from 'react';
 import { useStripe } from '@stripe/stripe-react-native';
 import { useLazyVerifyPaymentQuery, useCreateOrderMutation } from '@/src/store/api/ordersApi';
 import { sentryService } from '@/src/services/sentry';
+import { readChargeState, UNCONFIRMED_PAYMENT_MESSAGE } from '@/src/services/payment.service';
 import type { PaymentStatus } from '@/src/types/api/orders.types';
 
 const VERIFICATION_POLL_INTERVAL = 2000;
@@ -40,7 +41,7 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
   }, [onSuccess, onError]);
 
   // Stripe
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet, retrievePaymentIntent } = useStripe();
 
   // RTK Query
   const [createOrder] = useCreateOrderMutation();
@@ -105,13 +106,17 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
       const { error: paymentError } = await presentPaymentSheet();
 
       if (paymentError) {
-        // User cancelled - not an error
-        if (paymentError.code === 'Canceled') {
-          sentryService.trackPaymentStep('cancelled', { bookId, orderId });
-          return;
+        const isCanceled = paymentError.code === 'Canceled';
+        if (!isCanceled) sentryService.captureStripeError(paymentError, 'present_payment_sheet', { bookId, orderId });
+        const chargeState = await readChargeState(retrievePaymentIntent, clientSecret);
+        if (chargeState === 'unknown') throw new Error(UNCONFIRMED_PAYMENT_MESSAGE);
+        if (chargeState === 'not_charged') {
+          if (isCanceled) {
+            sentryService.trackPaymentStep('cancelled', { bookId, orderId });
+            return;
+          }
+          throw new Error(paymentError.message);
         }
-        sentryService.captureStripeError(paymentError, 'present_payment_sheet', { bookId, orderId });
-        throw new Error(paymentError.message);
       }
 
       // 4. Verify payment on backend
@@ -137,7 +142,7 @@ export function useBookPurchase(options: UseBookPurchaseOptions = {}): UseBookPu
     } finally {
       setIsPurchasing(false);
     }
-  }, [createOrder, initPaymentSheet, presentPaymentSheet, pollPaymentVerification]);
+  }, [createOrder, initPaymentSheet, presentPaymentSheet, retrievePaymentIntent, pollPaymentVerification]);
 
   return {
     isPurchasing,
