@@ -701,6 +701,16 @@ _Covered by `LibraryScreen.test.tsx` and `ArticleScreen.test.tsx`. (not yet veri
 - **Say it.** "An error is only worth a full screen when there is nothing else to show. RTK Query keeps the last good data after a failed refetch, so I check for data, not for the error flag. Stale data the user can read beats an error they can only retry."
 - **Term.** Offline first. Stale while revalidate. Graceful degradation.
 
+### 6.21 A cold start with no network showed nothing the phone had already loaded
+_Covered by `apiCache.test.ts`, `apiCacheVersion.test.ts`, `resetCacheOnLogout.test.ts` and `useLibraryData.test.tsx`. (not yet verified on device)_
+
+- **Symptom.** Opening the app with no network showed an error with Retry on Home, Explore and every detail screen, though the user had seen all of it minutes before. Library only listed downloaded books. Online, every launch started on skeletons.
+- **Cause.** RTK Query kept responses in memory only, so a cold start began with an empty cache.
+- **Fix.** `src/store/apiCache.ts` saves chosen read-only endpoints (home, books, book detail, articles, events, communities list, media, `getMe`) to AsyncStorage through `redux-persist`, one key per API slice, `fulfilled` entries only. `master` and `fileUrl` are stripped, because the backend signs them for 1 hour. Saved entries load back through `extractRehydrationInfo`, older than 30 days are dropped, and a changed `API_CACHE_VERSION` drops the whole cache. `refetchOnMountOrArgChange: 300` makes the first mount refresh in the background, since RTK Query does not fetch when it already has data. `keepUnusedDataFor` is 7 days so saved entries are not thrown away minutes after launch. Logout deletes the saved keys from disk at once. A tripwire test fails when a persisted response type changes without a version bump. Library lists downloaded books only when there is no cache. Money, chat and reviews are never saved.
+- **Known limits.** A video or podcast page shows offline without a player, because `fileUrl` is not saved. An image the phone never cached stays blank offline.
+- **Say it.** "I made the app offline first with a persisted RTK Query cache. Only read-only endpoints are saved, never money or chat, and never a signed link that expires. The cache is versioned, so new code never reads an old shape, aged out after 30 days, and wiped on logout. Saved data shows at once and refreshes in the background."
+- **Term.** Offline first. Persisted cache. Stale while revalidate. Cache versioning.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

@@ -26,56 +26,24 @@ Branch: `fix/offline-and-poor-connectivity`. Bug details live in `docs/BUG_LOG.m
 | P1.5 | GET requests retry twice with backoff on no answer or a `5xx`. Never a write, a timeout, a 4xx, or while offline. The two payment polls opt out. | 6.16 |
 | P1.6 | A closed or failed Payment Sheet asks Stripe for the PaymentIntent before doing anything. Charged follows the success path; unknown warns "don't pay again". Print's Pay stays busy for the whole flow. | 6.17 |
 | P1.7 | An audiobook streams at once and downloads in the background; the file plays from the next open, never swapped mid-play. The offline record is saved only when the download completes while the player is open. One download per file at a time. _(not yet verified on device)_ | 6.18 |
+| P2 | Offline first. Chosen read-only API responses are saved to disk and shown at launch, then refreshed in the background. Versioned, dropped after 30 days, wiped on logout. Screens show their error only when they have no data. Spec: `docs/specs/P2_PERSISTED_CACHE.md`. _(not yet verified on device)_ | 6.20, 6.21 |
 
-### How P1.1 works today, and what will replace part of it
+### The download record
 
 - Each finished download saves a small record, `BOOK_DOWNLOADED_<id>`, holding the book's details without the signed link.
-- That record does two jobs:
-  1. **It proves this account downloaded the book.** A PDF left by another account does not open.
-  2. **It is the offline book list.** Library shows these books, and a tap goes straight to the reader through `readerHref`, because the detail screen needs the API.
-- Job 2 is a stopgap. Once the persisted cache below lands, Library and the book detail come from the cache. Then the offline branch in `useLibraryData` and the offline use of `readerHref` get deleted, and a tap goes through the normal detail screen again. Job 1 stays.
+- It proves this account downloaded the book. A PDF left by another account does not open.
+- When Library has no cached books and the request fails (first start after a cache version bump, or a cache older than 30 days), Library lists these records and a tap opens the reader through `readerHref`. With a cache, a tap goes through the normal detail screen.
 
-## Next: the persisted cache (offline first)
+### How the persisted cache works
 
-The goal is the Facebook behaviour: open the app with no network and see Home, Library and every screen as you left them, until the saved data runs out.
+The decisions, behaviour and tests are in `docs/specs/P2_PERSISTED_CACHE.md`. In short:
 
-### How
-
-- RTK Query keeps responses in Redux. `redux-persist` saves chosen API slices to disk.
-- Each `createApi` gets an `extractRehydrationInfo`, so the saved data loads back into the cache at startup.
-- Screens read the cache as usual. The first request after reconnecting refreshes it.
-
-### Which endpoints, and why
-
-We persist only what is read-only, shown on launch, and still safe when a few days old.
-
-| Endpoint | Persist | Why |
-|---|---|---|
-| `userApi.getMe` | yes | Name and avatar on every screen. Small. |
-| `homeApi.getHomeFeed` | yes | The first screen after launch. |
-| `libraryApi.getBooks` | yes | The library and what the user owns. |
-| `libraryApi.getBookDetail` | yes | The detail of every book the user opened. The `master` signed link inside it expires, so the readers always fetch it fresh and never read it from the cache. |
-| `exploreApi.getArticles`, `getArticleDetail` | yes | Articles are worth reading offline. |
-| `exploreApi.getEvents`, `getEventDetail` | yes | Times are already worked out on the phone's clock (BUG_LOG 2.1), so a saved event still shows the right "join" state. |
-| `exploreApi.getCommunities`, `mediaApi.getMedia` | yes | Lists only. |
-| `exploreApi.getCommunityDetail` | no | Live chat. It goes stale in minutes and holds other people's messages. |
-| `mediaApi.getMediaDetail` | no | Video and podcast playback streams, so the saved page cannot play offline anyway. |
-| `libraryApi.getBookReviews` | no | Low value offline. |
-| `ordersApi.verifyPayment`, `printApi.getPrintOrderStatus` | **never** | Money. Must always be live. |
-| every mutation | **never** | A write is not data to show. |
-
-### Versioning
-
-- **A version number on the saved cache.** The saved data skips the Zod response validators, so an old shape loaded after an app update could crash a screen. Keep `API_CACHE_VERSION` next to the persist config. Bump it whenever the schema of a persisted endpoint changes. On a mismatch, the saved cache is dropped and fetched fresh.
-- **A maximum age.** Drop saved entries older than 7 days. Data that old is more likely wrong than useful.
-- **Keep it alive.** `keepUnusedDataFor` is 5 to 10 minutes today, which would throw away a saved entry no screen is using. Persisted endpoints need a long value, or offline data disappears after five minutes.
-
-### Risks to cover with tests
-
-1. **Another account's data.** Logout must purge the saved cache as well as the memory cache. This is the same bug class as BUG_LOG 6.6 and 9.5.
-2. **Stale data shown as fresh.** Checkout and Pay always refetch.
-3. **Size.** Only the endpoints above, never the whole cache.
-4. **Version mismatch.** Test that a bumped version drops the old cache.
+- `src/store/apiCache.ts` saves chosen endpoints per API slice to AsyncStorage with `redux-persist`. Only `fulfilled` entries. `master` and `fileUrl` are removed, because the backend signs them for 1 hour.
+- Saved entries load back through each slice's `extractRehydrationInfo`. Entries older than 30 days are dropped. A changed `API_CACHE_VERSION` drops everything.
+- `refetchOnMountOrArgChange: 300` refreshes a saved entry when its screen mounts. `keepUnusedDataFor` is 7 days on saved endpoints.
+- Logout deletes the saved keys from disk at once.
+- **Changed a persisted response type? Bump `API_CACHE_VERSION`.** `apiCacheVersion.test.ts` fails until you do.
+- Never saved: auth, orders, print, push token, bug reports, community chat, reviews, every mutation.
 
 ## Later
 
