@@ -1,4 +1,5 @@
 allowBuilds:
+  '@parcel/watcher': false
   '@sentry/cli': false
   '@swc/core': false
   detox: true
@@ -7,4 +8,4 @@ allowBuilds:
   unrs-resolver: false
 
 overrides:
-  react-native-web: 0.21.2
+  react-native-web: 0.21.4

@@ -2,6 +2,8 @@
 module.exports = {
   // Adds React Native and Expo support: transforms, resolution, native module mocks.
   preset: 'jest-expo',
+  // Reanimated 4.7+ needs its own resolver under Jest; ours fixes it for pnpm paths.
+  resolver: '<rootDir>/jest.resolver.js',
 
   // node_modules is not transformed by default. RN packages ship raw import and JSX,
   // so they must be listed here. Writing this replaces the preset's list, not merges.

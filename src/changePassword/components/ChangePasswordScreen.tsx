@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { TextInput } from 'react-native';
+import { type TextInputInstance } from 'react-native';
 
 import UFormScreen from '@/src/components/core/layout/uFormScreen';
 import UInput from '@/src/components/core/inputs/uInput';
@@ -22,8 +22,8 @@ export function ChangePasswordScreen() {
     errors,
     showErrors,
   } = useChangePassword();
-  const newPasswordRef = useRef<TextInput>(null);
-  const confirmPasswordRef = useRef<TextInput>(null);
+  const newPasswordRef = useRef<TextInputInstance>(null);
+  const confirmPasswordRef = useRef<TextInputInstance>(null);
   const newPasswordError = showErrors ? errors.newPassword : undefined;
 
   return (

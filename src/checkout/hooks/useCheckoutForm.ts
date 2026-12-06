@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { TextInput } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { useFormik } from 'formik';
 import { shippingAddressValidationSchema } from '@/src/utils/validator';
 import { haptics } from '@/src/utils/haptics';
@@ -40,14 +40,14 @@ const initialValues: ShippingAddress = {
 export function useCheckoutForm({ bookId, onSuccess, onError }: UseCheckoutFormOptions) {
   const refs = useMemo(
     () => ({
-      lastNameRef: { current: null as TextInput | null },
-      street1Ref: { current: null as TextInput | null },
-      street2Ref: { current: null as TextInput | null },
-      cityRef: { current: null as TextInput | null },
-      stateRef: { current: null as TextInput | null },
-      postcodeRef: { current: null as TextInput | null },
-      phoneRef: { current: null as TextInput | null },
-      emailRef: { current: null as TextInput | null },
+      lastNameRef: { current: null as TextInputInstance | null },
+      street1Ref: { current: null as TextInputInstance | null },
+      street2Ref: { current: null as TextInputInstance | null },
+      cityRef: { current: null as TextInputInstance | null },
+      stateRef: { current: null as TextInputInstance | null },
+      postcodeRef: { current: null as TextInputInstance | null },
+      phoneRef: { current: null as TextInputInstance | null },
+      emailRef: { current: null as TextInputInstance | null },
     }),
     []
   );
