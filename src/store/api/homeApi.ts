@@ -1,5 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { baseQueryWithRetry } from './baseQuery';
+import { PERSISTED_KEEP_SEC, REFETCH_AFTER_SEC, rehydrateApiCache } from '../apiCache';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type { HomeFeedResponse } from '@/src/types/api/home.types';
 
@@ -7,6 +8,8 @@ export const homeApi = createApi({
   reducerPath: 'homeApi',
   baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
+  refetchOnMountOrArgChange: REFETCH_AFTER_SEC,
+  extractRehydrationInfo: rehydrateApiCache,
   tagTypes: ['HomeFeed'],
 
   endpoints: (builder) => ({
@@ -20,8 +23,7 @@ export const homeApi = createApi({
         method: 'GET',
       }),
       providesTags: ['HomeFeed'],
-      // Cache home feed for 5 minutes - content doesn't change frequently
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
   }),
 });

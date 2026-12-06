@@ -1,6 +1,7 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { baseQueryWithRetry } from './baseQuery';
 import { UPLOAD_TIMEOUT_MS } from './requestTimeouts';
+import { PERSISTED_KEEP_SEC, REFETCH_AFTER_SEC, rehydrateApiCache } from '../apiCache';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
   GetMeResponse,
@@ -13,6 +14,8 @@ export const userApi = createApi({
   reducerPath: 'userApi',
   baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
+  refetchOnMountOrArgChange: REFETCH_AFTER_SEC,
+  extractRehydrationInfo: rehydrateApiCache,
   tagTypes: ['User'],
 
   endpoints: (builder) => ({
@@ -26,8 +29,7 @@ export const userApi = createApi({
         method: 'GET',
       }),
       providesTags: ['User'],
-      // Cache user profile for 5 minutes
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**
@@ -55,17 +57,6 @@ export const userApi = createApi({
         timeout: UPLOAD_TIMEOUT_MS,
       }),
       invalidatesTags: ['User'],
-    }),
-
-    /**
-     * GET /profile/image
-     * Gets user profile image URL
-     */
-    getProfileImage: builder.query<ApiResponse<{ imageUrl: string }>, void>({
-      query: () => ({
-        url: '/profile/image',
-        method: 'GET',
-      }),
     }),
 
     /**
@@ -110,7 +101,6 @@ export const {
   useLazyGetMeQuery,
   useUpdateProfileMutation,
   useUploadProfileImageMutation,
-  useGetProfileImageQuery,
   useChangePasswordMutation,
   useDeleteAccountMutation,
   useDismissWelcomeBannerMutation,

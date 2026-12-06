@@ -1,5 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
 import { baseQueryWithRetry } from './baseQuery';
+import { PERSISTED_KEEP_SEC, REFETCH_AFTER_SEC, rehydrateApiCache } from '../apiCache';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
   MediaListResponse,
@@ -29,6 +30,8 @@ export const mediaApi = createApi({
   reducerPath: 'mediaApi',
   baseQuery: baseQueryWithRetry,
   refetchOnReconnect: true,
+  refetchOnMountOrArgChange: REFETCH_AFTER_SEC,
+  extractRehydrationInfo: rehydrateApiCache,
   tagTypes: ['Media', 'MediaDetail'],
 
   endpoints: (builder) => ({
@@ -41,8 +44,7 @@ export const mediaApi = createApi({
       providesTags: (result, error, { mediaType }) => [
         { type: 'Media', id: mediaType },
       ],
-      // Cache media list for 5 minutes
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
     
     getMediaDetail: builder.query<ApiResponse<MediaDetailResponse>, string>({
@@ -51,6 +53,7 @@ export const mediaApi = createApi({
         method: 'GET',
       }),
       providesTags: (result, error, id) => [{ type: 'MediaDetail', id }],
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     updateMediaProgress: builder.mutation<ApiResponse<{ message: string }>, UpdateProgressRequest>({
