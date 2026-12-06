@@ -10,9 +10,9 @@ import UserProfileCard from '../UserProfileCard';
 import SettingsSectionList from '../SettingsSectionList';
 import type { SettingsLayoutProps } from './settingsLayout.types';
 
-const SettingsWide = ({ user, isError, onRetry, sections, renderOptionRight }: SettingsLayoutProps) => {
+const SettingsWide = ({ user, onRetry, sections, renderOptionRight }: SettingsLayoutProps) => {
   const { size, side } = useLayoutClass();
-  const profile = <UserProfileCard user={user} isError={isError} onRetry={onRetry} />;
+  const profile = <UserProfileCard user={user} onRetry={onRetry} />;
   const version = (
     <UText variant="meta-s" color="$textMuted" textAlign="center">
       {VERSION_LABEL}

@@ -8,12 +8,12 @@ import UserProfileCard from '../UserProfileCard';
 import SettingsSectionList from '../SettingsSectionList';
 import type { SettingsLayoutProps } from './settingsLayout.types';
 
-const SettingsCompact = ({ user, isError, onRetry, sections, renderOptionRight }: SettingsLayoutProps) => (
+const SettingsCompact = ({ user, onRetry, sections, renderOptionRight }: SettingsLayoutProps) => (
   <>
     <SettingsHeader />
 
     <YStack px={16} gap={22}>
-      <UserProfileCard user={user} isError={isError} onRetry={onRetry} />
+      <UserProfileCard user={user} onRetry={onRetry} />
       <SettingsSectionList sections={sections} renderOptionRight={renderOptionRight} />
       <UText variant="meta-s" color="$textMuted" textAlign="center">
         {VERSION_LABEL}

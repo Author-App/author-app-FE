@@ -22,7 +22,7 @@ export function CommunityDetailScreen() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('chat');
 
-  const { community, isLoading, isError, isSending, refetch, sendThread, joinCommunity, isJoining } =
+  const { community, isLoading, isSending, refetch, sendThread, joinCommunity, isJoining } =
     useCommunityDetail(communityId, viewMode === 'chat');
 
   const showAbout = useCallback(() => {
@@ -61,7 +61,7 @@ export function CommunityDetailScreen() {
     );
   }
 
-  if (isError || !community) {
+  if (!community) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}

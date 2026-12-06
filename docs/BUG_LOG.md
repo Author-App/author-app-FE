@@ -692,6 +692,15 @@ _Covered by `useEbookReader.test.tsx`. Found in code review, not seen on a devic
 - **Say it.** "Work that finishes late must check it still has the right to write. My download kept running after the user left and logged out, then saved a record the next account could see. I moved the check before the write and tested both sides: open saves, closed does not."
 - **Term.** Race condition. Stale write. Cancellation.
 
+### 6.20 A failed refresh hid saved data behind an error screen
+_Covered by `LibraryScreen.test.tsx` and `ArticleScreen.test.tsx`. (not yet verified on device)_
+
+- **Symptom.** Library, Explore and the detail screens (book, article, event, video, podcast, community) showed their error screen whenever a request failed, even with data already on screen. With the API cache now saved to disk, an offline cold start has saved data and a failed refetch, so the user would see "We couldn't load" instead of their books. It already happened online when a pull to refresh failed. Settings showed "Couldn't load profile" over a cached user.
+- **Cause.** The screens checked `isError` first (`if (isError)`, `isError || !book`). RTK Query keeps the last good `data` after a failed refetch, so `isError` and data are both true at once. Only Home checked for data (`isError && homeSections.length === 0`).
+- **Fix.** Each screen shows its error only when it has nothing to show: `isError && items.length === 0` on the lists, `!book` on the detail screens. The loading branch still runs first, so a screen with no data yet shows its skeleton. The `isError` prop on `UserProfileCard` became unused and was deleted. Known limit: a Library or Explore filter with no matching items shows the error, not the empty state, when the refresh fails.
+- **Say it.** "An error is only worth a full screen when there is nothing else to show. RTK Query keeps the last good data after a failed refetch, so I check for data, not for the error flag. Stale data the user can read beats an error they can only retry."
+- **Term.** Offline first. Stale while revalidate. Graceful degradation.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.

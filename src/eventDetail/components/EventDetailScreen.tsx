@@ -19,7 +19,7 @@ interface EventDetailScreenProps {
 
 export const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ eventId }) => {
   const { top, bottom } = useSafeAreaInsets();
-  const { event, isLoading, isError, joinStatus, refetch } = useEventDetail(eventId);
+  const { event, isLoading, joinStatus, refetch } = useEventDetail(eventId);
 
   const backButton = (
     <YStack pos="absolute" top={top + 8} left={16} zIndex={2}>
@@ -36,7 +36,7 @@ export const EventDetailScreen: React.FC<EventDetailScreenProps> = ({ eventId })
     );
   }
 
-  if (isError || !event) {
+  if (!event) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}

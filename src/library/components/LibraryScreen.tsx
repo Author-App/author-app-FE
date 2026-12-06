@@ -80,7 +80,7 @@ const LibraryScreen: React.FC = () => {
       );
     }
 
-    if (isError) {
+    if (isError && books.length === 0) {
       return <UScreenError message="We couldn't load your library. Please check your connection and try again." onRetry={refetch} pb={clearance} />;
     }
 

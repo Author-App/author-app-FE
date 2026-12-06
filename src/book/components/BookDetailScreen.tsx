@@ -28,7 +28,6 @@ export function BookDetailScreen() {
     ratingStats,
     hasAccess,
     isLoading,
-    isError,
     isPurchasing,
     isReviewModalVisible,
     setReviewModalVisible,
@@ -66,7 +65,7 @@ export function BookDetailScreen() {
     );
   }
 
-  if (isError || !book) {
+  if (!book) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}
