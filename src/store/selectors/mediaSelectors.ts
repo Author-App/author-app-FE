@@ -6,9 +6,9 @@
  */
 
 import { createSelector } from '@reduxjs/toolkit';
-import { mediaApi, type MediaDetailResponse } from '@/src/store/api/mediaApi';
+import { mediaApi } from '@/src/store/api/mediaApi';
 import { formatDuration } from '@/src/utils/helper';
-import type { MediaResponse, MediaQueryParams } from '@/src/types/api/explore.types';
+import type { MediaDetailResponse, MediaResponse, MediaQueryParams } from '@/src/types/api/explore.types';
 
 /**
  * Create a selector for a specific media detail query result

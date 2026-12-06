@@ -3,23 +3,10 @@ import { baseQueryWithRetry } from './baseQuery';
 import { PERSISTED_KEEP_SEC, REFETCH_AFTER_SEC, rehydrateApiCache } from '../apiCache';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type {
+  MediaDetailResponse,
   MediaListResponse,
   MediaQueryParams,
-  MediaResponse,
 } from '@/src/types/api/explore.types';
-
-export interface MediaProgress {
-  currentPositionSec: number;
-  durationSec: number;
-  lastPlayedAt: string;
-  percentage: number;
-  watchedSec: number;
-}
-
-export interface MediaDetailResponse extends MediaResponse {
-  moreMedia?: MediaResponse[];
-  progress?: MediaProgress;
-}
 
 export interface UpdateProgressRequest {
   mediaId: string;
