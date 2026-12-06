@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react';
-import { TextInput } from 'react-native';
+import { type TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFormik } from 'formik';
 import { useLogin } from '@/src/auth/hooks/useAuth';
@@ -15,7 +15,7 @@ const initialValues: LoginFormValues = {
 export const useLoginForm = () => {
   const router = useRouter();
   const { login, isLoading } = useLogin();
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const formik = useFormik({
     initialValues,

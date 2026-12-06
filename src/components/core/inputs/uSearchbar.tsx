@@ -1,5 +1,5 @@
 import { memo, useRef, useEffect } from 'react';
-import { TextInput } from 'react-native';
+import { type TextInputInstance } from 'react-native';
 import { XStack, YStack, Input, getTokenValue } from 'tamagui';
 import { Feather } from '@expo/vector-icons';
 import {
@@ -25,7 +25,7 @@ const USearchbar = ({
   placeholder = 'Search...',
   disabled = false,
 }: USearchbarProps) => {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const hasText =  search.length > 0;
 
   const muted = getTokenValue('$textMuted', 'color');
