@@ -711,6 +711,15 @@ _Covered by `apiCache.test.ts`, `apiCacheVersion.test.ts`, `resetCacheOnLogout.t
 - **Say it.** "I made the app offline first with a persisted RTK Query cache. Only read-only endpoints are saved, never money or chat, and never a signed link that expires. The cache is versioned, so new code never reads an old shape, aged out after 30 days, and wiped on logout. Saved data shows at once and refreshes in the background."
 - **Term.** Offline first. Persisted cache. Stale while revalidate. Cache versioning.
 
+### 6.22 A page that failed offline blamed the content, not the connection
+_Covered by `UScreenError.test.tsx`. Seen on the simulator before the fix. (fix not yet verified on device)_
+
+- **Symptom.** Offline, opening a page that was never loaded (a book, a video, an article) showed "Oops! Something went wrong, Unable to load book details". The banner above it said "You're offline", but the card did not.
+- **Cause.** Each detail screen passes its own message to `UScreenError`, and none of them looked at the network state.
+- **Fix.** `UScreenError` reads `useIsOnline()`. Offline, it shows "You're offline, Connect to the internet to load this page." whatever message the screen passed. One change covers all 12 screens that use it.
+- **Say it.** "The error card is shared, so I put the offline check in the card, not in each screen. Every error screen now tells the user the real reason."
+- **Term.** Single source of truth. Fix at the shared component.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.
