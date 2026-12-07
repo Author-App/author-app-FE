@@ -138,7 +138,7 @@ Do not re-argue these.
 
 **Stack:** Expo SDK 57, React Native 0.86, React 19.2, Reanimated 4.5, RNTL 13.3, pnpm, Redux Toolkit with RTK Query, Expo Router, Tamagui, Stripe, Sentry.
 
-**Tests that exist:** 38 Jest suites, 303 tests, plus 1 Detox E2E test on a separate runner.
+**Tests that exist:** 39 Jest suites, 304 tests, plus 1 Detox E2E test on a separate runner.
 
 | File | Kind | State |
 |---|---|---|
@@ -167,6 +167,7 @@ Do not re-argue these.
 | `src/audiobookPlayer/hooks/__tests__/useAudiobookPlayer.test.tsx` | hook, real store | Good. Online it streams the link at once, with no spinner, while the download runs; a finished download saves the book for offline and keeps playing the link; a newly signed link never swaps the source; a file on disk plays without downloading; a download that ends after the player closed saves nothing (6.18). A held download (`wait` on the fake server) is released in `afterEach`, because `downloadFile` shares a download in flight across tests. A refused download streams and caches nothing (3.5). Book seeded with `upsertQueryData`, same fake disk. A finished download saves the book without its signed link; offline, a downloaded book plays from disk with its saved title, and one never downloaded shows the error (6.10). |
 | `src/store/__tests__/listenToNetwork.test.ts` | unit, real store | Good. A screen that failed offline loads when the network returns; Wi-Fi to cellular does not refetch; `null` is not offline; a reconnect with no event is noticed at the 5 s check, not before (fake timers). Fakes `expo-network` (`src/test-utils/fakeNetwork.ts`). |
 | `src/components/core/feedback/__tests__/OfflineBanner.test.tsx` | component | Good. Shows offline, hides when the connection returns. |
+| `src/components/core/feedback/__tests__/UScreenError.test.tsx` | component | Good. Offline, every error screen says "You're offline" instead of its own message, and the message comes back online (BUG_LOG 6.22). Mutation-checked. |
 | `src/checkout/hooks/__tests__/useCheckoutForm.test.tsx` | hook, real store | Good. Offline asks for no quote and Pay stays off; back online one quote arrives and Pay turns on; a drop after the price turns Pay off. Fakes `fetch`, Stripe and `expo-network`; saved address through the global `expo-secure-store` mock. |
 | `src/book/components/__tests__/BookActions.test.tsx` | component | Good. Buy online, Buy blocked offline, Read Now and print Order still work offline. |
 | `src/storage/__tests__/bookFiles.test.ts` | unit | Good. The startup cleanup deletes the old `audiobooks/` folder and keeps `audiobooks-v2/` and the PDFs (3.5). |
