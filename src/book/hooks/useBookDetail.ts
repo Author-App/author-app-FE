@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { Href } from 'expo-router';
 import { haptics } from '@/src/utils/haptics';
+import { readerHref } from '@/src/utils/bookHelpers';
 import {
   useGetBookDetailQuery,
   useRateBookMutation,
@@ -31,11 +33,6 @@ export function useBookDetail(bookId: string | undefined) {
   const ratingStats = useAppSelector(selectRatingStats(bookId ?? ''));
   const hasAccess = useAppSelector(selectHasAccess(bookId ?? ''));
 
-  // Debug: Check if backend returns 'type' field
-  if (__DEV__ && book) {
-    console.log('[BookDetail] Book type:', book.type, '| Full book:', JSON.stringify(book, null, 2));
-  }
-
   const [rateBookMutation, { isLoading: isSubmittingReview }] =
     useRateBookMutation();
 
@@ -44,7 +41,12 @@ export function useBookDetail(bookId: string | undefined) {
 
   // Purchase hook
   const { isPurchasing, purchase } = useBookPurchase({
-    onSuccess: refetch,
+    onSuccess: (isConfirmed) => {
+      refetch();
+      if (!isConfirmed) {
+        Alert.alert('Payment received', "We're confirming your purchase. Come back to this book in a few minutes and it will be unlocked.");
+      }
+    },
     onError: (message) => alert(message),
   });
 
@@ -53,11 +55,7 @@ export function useBookDetail(bookId: string | undefined) {
     if (!book) return;
     haptics.medium();
 
-    if (book.type === 'audiobook') {
-      router.push(`/(app)/audiobookPlayer?bookId=${book.id}`);
-    } else {
-      router.push(`/(app)/ebookReader?bookId=${book.id}`);
-    }
+    router.push(readerHref(book) as Href);
   }, [book, router]);
 
   // Purchase book

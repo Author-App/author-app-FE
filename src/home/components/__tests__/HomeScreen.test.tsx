@@ -20,6 +20,9 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
 }));
 
+// A 500 is retried twice with backoff, up to 2.5 s, before the screen sees the error
+const AFTER_RETRIES = { timeout: 4000 };
+
 // The toast is our own component now, so it is rendered for real, as at the app root
 const renderHome = (store: HomeStore) =>
   renderWithProviders(
@@ -64,7 +67,7 @@ describe('HomeScreen', () => {
 
     release();
 
-    await waitFor(() => expect(screen.getByText('Feed is down')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByText('Feed is down')).toBeOnTheScreen(), AFTER_RETRIES);
     expect(screen.getByText('Retry')).toBeOnTheScreen();
     // A first load has nothing stale to warn about: the error card already says it
     expect(screen.queryByText("Couldn't refresh. Showing saved content.")).not.toBeOnTheScreen();
@@ -74,7 +77,7 @@ describe('HomeScreen', () => {
     const first = mockFetchJson({ message: 'Feed is down' }, 500);
     renderHome(store);
     first.release();
-    await waitFor(() => expect(screen.getByText('Retry')).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByText('Retry')).toBeOnTheScreen(), AFTER_RETRIES);
 
     const second = mockFetchJson(
       buildHomeFeed({
@@ -109,7 +112,8 @@ describe('HomeScreen', () => {
     });
 
     await waitFor(() =>
-      expect(store.getState().homeApi.queries['getHomeFeed(undefined)']?.status).toBe('rejected')
+      expect(store.getState().homeApi.queries['getHomeFeed(undefined)']?.status).toBe('rejected'),
+      AFTER_RETRIES
     );
     expect(screen.getByText('Dune')).toBeOnTheScreen();
     // No error card: that one shows the server message

@@ -20,7 +20,7 @@ export function PodcastDetailScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { size, side } = useLayoutClass();
 
-  const { podcast, relatedPodcasts, formattedDuration, isLoading, isError, refetch } = usePodcastDetail(podcastId);
+  const { podcast, relatedPodcasts, formattedDuration, isLoading, refetch } = usePodcastDetail(podcastId);
 
   const initialPosition = (podcast?.progress?.currentPositionSec ?? 0) * 1000;
 
@@ -58,7 +58,7 @@ export function PodcastDetailScreen() {
     );
   }
 
-  if (isError || !podcast) {
+  if (!podcast) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}

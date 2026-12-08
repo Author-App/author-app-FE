@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createListenerMiddleware } from '@reduxjs/toolkit';
 
 import { authApi } from './api/authApi';
@@ -10,8 +11,10 @@ import { ordersApi } from './api/ordersApi';
 import { printApi } from './api/printApi';
 import { pushTokenApi } from './api/pushTokenApi';
 import { bugReportApi } from './api/bugReportApi';
+import { persistedApiKeys } from './apiCache';
 import { logOut } from './slices/authSlice';
 import { clearAllBookStorage } from '@/src/storage/bookProgress';
+import { deleteDownloadedBooks } from '@/src/storage/bookFiles';
 
 const APIS = [authApi, homeApi, exploreApi, mediaApi, userApi, libraryApi, ordersApi, printApi, pushTokenApi, bugReportApi];
 
@@ -23,6 +26,11 @@ resetCacheOnLogout.startListening({
   actionCreator: logOut,
   effect: async (_, { dispatch }) => {
     APIS.forEach((api) => dispatch(api.util.resetApiState()));
-    await clearAllBookStorage();
+    // redux-persist writes later, so a kill before that write would leave this account's queries on disk.
+    await Promise.all([
+      AsyncStorage.multiRemove([...persistedApiKeys]),
+      clearAllBookStorage(),
+      deleteDownloadedBooks(),
+    ]);
   },
 });

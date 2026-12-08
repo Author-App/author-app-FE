@@ -119,7 +119,8 @@ describe('useHomeData', () => {
     const { result } = renderHomeData(store);
     release();
 
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    // Two retries with backoff, up to 2.5 s, come before the error
+    await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 4000 });
     expect(result.current.errorMessage).toBe('Feed is down');
     expect(result.current.homeSections).toEqual([]);
   });

@@ -13,14 +13,13 @@ import { getInitials } from '@/src/utils/helper';
 
 interface UserProfileCardProps {
   user?: UserData | null;
-  isError?: boolean;
   onRetry?: () => void;
 }
 
-const UserProfileCard: React.FC<UserProfileCardProps> = ({ user, isError, onRetry }) => {
+const UserProfileCard: React.FC<UserProfileCardProps> = ({ user, onRetry }) => {
   const router = useRouter();
 
-  if (isError || !user) {
+  if (!user) {
     return (
       <UAnimatedView animation="fadeInUp" duration={400} delay={100}>
         <XStack

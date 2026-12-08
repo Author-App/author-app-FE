@@ -304,6 +304,15 @@ _(not yet verified on device)_
 
 ## 4. Navigation and memory
 
+### 3.5 A broken audiobook download was cached forever
+_(not yet verified on device)_
+
+- **Symptom.** An audiobook that failed to download once never played again until the app was reinstalled.
+- **Cause.** The same bug as 3.4, left behind in the audiobook. `downloadAsync` wrote straight to `audiobooks/<bookId>.mp3` and does not throw on a 403 or 500, so the error page was saved as the MP3. A dropped connection could leave half a file. Anything over 1 KB was reused on every open.
+- **Fix.** The e-book's temp-file download became one shared `downloadFile` (`src/utils/downloadFile.ts`), used by both readers. It downloads to `<file>.download`, moves it into place only on 200, and always deletes the temp file. When the download fails, the audiobook still streams from the link. Audiobooks now live in `audiobooks-v2/` (now `src/storage/bookFiles.ts`), and the old `audiobooks/` folder, which may hold broken files, is deleted at app start. Remove that cleanup once every supported version includes this fix.
+- **Say it.** "We fixed this bug in the e-book and missed the audiobook because the download code was copied, not shared. I moved it into one function, so the next fix lands in both."
+- **Term.** Atomic write. Cache poisoning. Duplicated logic drifting.
+
 ### 4.1 The Explore screen went blank
 
 - **Symptom.** Open a video, then a related video, then another. Go back to Explore, then Home, then Explore again. Explore is completely blank, even the search bar.
@@ -573,6 +582,143 @@ _(not yet verified on device)_
 - **Term.** Transport error. `FetchBaseQueryError`.
 
 ---
+
+### 6.8 Opening the app offline logged the user out
+_(not yet verified on device)_
+
+- **Symptom.** Opening the app with no internet landed on onboarding. The user had to log in again, and their saved book pages were gone.
+- **Cause.** The access token is not saved between launches, so every cold start refreshes it first. `useAuthInitialization` logged out on any failure: no answer, a 5xx, or a captive portal page that is not JSON. `baseQuery`'s refresh did the same. `logOut` also clears the keychain and the saved pages (6.6, 9.5).
+- **Fix.** Only a `401` from `/auth/refresh` logs out (`src/hooks/useAuthInitialization.ts`, `src/store/api/baseQuery.ts`). Anything else keeps the session and shows "You're offline" with Retry (`app/index.tsx`). The backend now returns 401, not 500, for an expired refresh token, or that user would be stuck on the offline screen.
+- **Say it.** "No answer is not the same as a rejection. Only the server saying no to the refresh token should end a session. Everything else keeps the user signed in and lets them retry."
+- **Term.** Transport error versus auth error. Captive portal.
+
+### 6.9 A slow network showed a spinner for a minute
+_(not yet verified on device)_
+
+- **Symptom.** On a weak signal, screens and the app start waited about 60 s before any error, and "Request timed out" never appeared.
+- **Cause.** No request had a timeout, so the OS default applied. The token refresh also existed twice, a raw `fetch` at startup and a copy in `baseQuery`, and they had already drifted apart (6.8).
+- **Fix.** `fetchBaseQuery` gets `timeout: REQUEST_TIMEOUT_MS` (15 s) in `baseQuery` and `authApi`; the two image uploads get `UPLOAD_TIMEOUT_MS` (60 s). Both live in `src/store/api/requestTimeouts.ts`. One `refreshSession` (`src/store/api/refreshSession.ts`) now serves startup and `baseQuery`, with the same 15 s limit through an `AbortController`.
+- **Say it.** "Without a timeout the OS decides how long a user waits. I set 15 s for normal calls and a minute for uploads, and merged two copies of the token refresh so the rule lives in one place."
+- **Term.** Request timeout. `AbortController`. Single source of truth.
+
+### 6.10 A downloaded book could not be read offline
+_(not yet verified on device)_
+
+- **Symptom.** With no internet, a logged-in user could not reach a book already on the phone. Startup stopped on "You're offline", Library showed an error, and the readers asked the API before opening the file.
+- **Cause.** Every step needed the network: the start gate waited for a token, the library list lived only in memory, and the reader asked the API for the book first (the e-book only skipped it for a link cached in the last hour).
+- **Fix.** A kept session now enters the app offline (`app/index.tsx`); the first request after reconnecting gets a 401 and `baseQuery` refreshes the token. A finished download saves the book's details under `BOOK_DOWNLOADED_<id>` (`src/storage/bookProgress.ts`, without the signed link). Offline, Library lists those books and opens them straight in the reader (`readerHref`); the e-book and audiobook open from disk when this account downloaded them. Logout clears the list, so the next account cannot open them.
+- **Say it.** "Offline first means every step a user takes must work without the network: getting in, finding the book, and opening it. I saved a small record per download, used it as both the list and the proof this account downloaded it, and let the readers open from disk."
+- **Term.** Offline first. Local source of truth.
+
+### 6.11 Downloaded books stayed on the phone after logout
+_(not yet verified on device)_
+
+- **Symptom.** After logout, every PDF and MP3 the last account downloaded was still on the phone. The next account could not open them, but they used space and paid content stayed behind.
+- **Cause.** Logout cleared the AsyncStorage keys (pages, links, the download list) but never the files in `books/` and `audiobooks-v2/`. The PDF folder path was also hidden inside `useEbookReader`, so nothing else could find it.
+- **Fix.** Both folder paths now live in `src/storage/bookFiles.ts`. The logout listener (`resetCacheOnLogout`) also calls `deleteDownloadedBooks()`, so every logout path deletes them, an expired session included (product decision). The user downloads them again after signing in.
+- **Say it.** "Logout must remove everything tied to the account, not only the keys. I put every file path in one place and deleted the folders in the one listener every logout goes through."
+- **Term.** Session teardown. Data at rest.
+
+### 6.12 Screens stayed on their error after the connection came back
+_(not yet verified on device)_
+
+- **Symptom.** After a connection drop, Home, Library and Explore stayed on their error until the user tapped Retry. Nothing on screen said the phone was offline.
+- **Cause.** RTK Query's `refetchOnReconnect` needs `setupListeners`, and its default listener uses the browser's `online` event. React Native has no `window`, so it never fired, and no app had called `setupListeners` anyway.
+- **Fix.** `expo-network` (Expo's own module) feeds RTK Query through our own listener (`src/store/listenToNetwork.ts`). Only `isInternetReachable === false` counts as offline, because iOS reports `null` before its first check; a Wi-Fi to cellular switch does not refetch. The five content APIs set `refetchOnReconnect`. `OfflineBanner` in `app/(app)/_layout.tsx` (a full-width strip since 6.14) reads RTK Query's own `online` flag, so the banner and the refetch never disagree.
+- **Say it.** "React Native has no browser online event, so I connected the OS network listener to RTK Query myself. Only a real change of state refetches, so a network switch does not hit every endpoint, and the banner reads the same flag the refetch uses."
+- **Term.** Reconnect refetch. Single source of truth.
+
+### 6.13 Checkout blamed the address when the phone was offline
+_(not yet verified on device)_
+
+- **Symptom.** Offline, the print checkout's Pay said "Enter shipping details" with the address filled in. After reconnecting it stayed disabled until a field was edited. The e-book Buy button ran and showed a raw "Network request failed" alert.
+- **Cause.** The quote is requested by hand, not by a query, so `refetchOnReconnect` never covers it. Nothing in either Pay path knew about the network.
+- **Fix.** `useIsOnline()` (`src/hooks/useIsOnline.ts`) reads RTK Query's `online` flag. Checkout skips the quote while offline and requests it again when the connection returns; `canPay` needs `isOnline`, and the label says "You're offline". Book detail disables Buy offline and guards the press, because RNTL still fires `onPress` on a disabled `NeonButton`. Read Now and print Order still work offline. No card could be charged offline before either: the order is created on the server first.
+- **Say it.** "Offline payment was already safe, because the server creates the order first. The bug was honesty: the button blamed the user's address. I put the network into the Pay rule and re-quoted on reconnect, and I kept reading downloaded books available."
+- **Term.** Graceful degradation.
+
+### 6.14 The offline banner stayed after the connection came back
+_Seen on the iOS simulator. Fix not yet verified there._
+
+- **Symptom.** After Wi-Fi came back, "You're offline" stayed on screen and checkout's Pay still said "You're offline". Only a restart of the app cleared it.
+- **Cause.** `expo-network` uses Apple's `NWPathMonitor`. It reported going offline but never reported the connection coming back, so RTK Query's `online` flag stayed `false`, and everything that reads it stayed offline too.
+- **Fix.** While offline, `listenToNetwork` asks `getNetworkStateAsync()` every 5 s (`OFFLINE_RECHECK_MS`). That starts a fresh monitor, which reports the real state. The timer stops as soon as the phone is back online, so it costs nothing online. This is a backup, not a simulator workaround: the simulator is where a missed reconnect showed up, and a real iPhone normally reports it, but `@react-native-community/netinfo` re-checks on a timer by design for the same reason. Whether the backup ever fires on a device is not checked yet. The banner also became a full-width strip in the layout (product decision); a nested `SafeAreaProvider` under it gives screens a top inset of 0, so there is no gap.
+- **Say it.** "Never trust one source of 'we're back online'. The OS listener missed the reconnect, so while offline I ask again on a timer, and the timer only runs while offline."
+- **Term.** Missed event. Polling fallback.
+
+### 6.15 A paid e-book purchase said it failed
+_Covered by `useBookPurchase.test.tsx`. Not yet verified on device._
+
+- **Symptom.** A user bought an e-book or audiobook, the card was charged, and then the app showed "Payment verification timed out", or "Purchase failed" if the connection dropped. A paid user was told the purchase failed.
+- **Cause.** After the Payment Sheet succeeds, the app polls `verify-payment`. Every failure of that poll, a timeout or a dropped request, went to the same `catch` as a real decline. The print checkout already told these apart; the e-book path did not. Also, `isPurchasing` came from RTK Query's in-flight flags, so it went false during each 2 s wait between polls and Buy could be tapped again.
+- **Fix.** Once the card is charged, only a definite `failed` from the server is an error. Anything else calls `onSuccess(false)`, and book detail shows "Payment received, we're confirming your purchase" and refetches. `isPurchasing` is now one `useState` covering the whole flow. A debug `console.log` that printed the whole book on every render was removed from `useBookDetail`. The backend already dedupes e-book orders, so a second tap could never charge twice. Selling e-books through Stripe is still an App Review 3.1.1 risk (`docs/IN_APP_PURCHASES.md`), unchanged here.
+- **Say it.** "After the card is charged, 'I didn't hear back' is not 'it failed'. Only a definite decline from the server is an error; anything else is 'payment received, we're confirming'. I copied the rule the print checkout already had."
+- **Term.** Unknown outcome. Charged but unconfirmed.
+
+### 6.16 One dropped request showed an error screen
+_Covered by `baseQuery.retry.test.ts`. Not yet verified on device._
+
+- **Symptom.** On a weak signal, one dropped request or one `5xx` showed Home, Library or Explore on its error card, though the next try would have worked.
+- **Cause.** No request was ever retried. A single failure went straight to the screen.
+- **Fix.** `baseQueryWithRetry` (`src/store/api/baseQuery.ts`) wraps `baseQueryWithReauth` in RTK Query's own `retry`, used by every API slice except `authApi`. Only a GET retries, at most twice, with RTK's exponential backoff, and only on no answer (`FETCH_ERROR`) or a status `>= 500`. A timeout does not retry, because each try already waited 15 s. A 4xx and `PARSING_ERROR` never retry, and nothing retries while the phone is offline, because `refetchOnReconnect` covers that. A custom `retryCondition` replaces RTK's `maxRetries` check, so it reads `maxRetries` itself; `verifyPayment` and `getPrintOrderStatus` set it to 0 because their hooks poll on their own clock. Offline tests now mark the store offline, as the app does; tests that answer 500 wait for the retries.
+- **Say it.** "Retry only what is safe to repeat and likely to work next time: GETs, on no answer or a server error. A POST can charge or create twice, a 4xx will fail again, and a timeout already cost 15 s. Offline we wait for the reconnect instead."
+- **Term.** Retry with exponential backoff. Idempotent request.
+
+### 6.17 Closing the Payment Sheet after a charge invited a second payment
+_Covered by `usePrintCheckout.test.tsx` and `useBookPurchase.test.tsx`. Not yet verified on device._
+
+- **Symptom.** On a weak connection, a user could pay for a print order, close the Payment Sheet, see nothing, tap Pay again and be charged twice. Print's Pay could also be tapped again while the app was still confirming the first payment.
+- **Cause.** If the network drops while the sheet confirms, Stripe may charge the card, but the sheet shows the error inside itself and stays open. The installed iOS SDK says `.failed` is returned only when the sheet cannot load. Closing the sheet then returns `Canceled`, and our code returned silently. A second Pay creates a new order and a new PaymentIntent, which Stripe charges as a new payment. Neither Stripe SDK retries a confirm whose answer was lost: iOS retries only on `429`, and Android does not retry an `IOException`. Separately, print's `isCreatingOrder` was RTK Query's `isLoading` for `POST /print/orders` only, so it went false before the sheet and the 30 s poll.
+- **Fix.** When the sheet returns `Canceled` or `Failed`, both hooks ask Stripe directly with `retrievePaymentIntent(clientSecret)`, through one shared `readChargeState` (`src/services/payment.service.ts`). `Succeeded` or `Processing` follows the success path. Not paid keeps the old behaviour: silent for a cancel, an error for a failure. If Stripe cannot be asked (offline), the user sees "We couldn't confirm your payment. If your card was charged, don't pay again. Email contact@stanleypaden.com." Stripe is asked, not our server, because the server's order status waits for a webhook. Print's `isCreatingOrder` is now one `useState` covering the whole flow. Print's outer `catch` no longer hides any message containing "canceled": a cancel is handled once, by its Stripe code. For e-books the backend already dedupes orders (6.15), so there the bug was a confusing flow, not a second charge. Reusing the same print order on retry (a real idempotency key) is still the stronger fix, on the backend, later.
+- **Say it.** "A closed payment sheet is not proof that nothing was charged. Stripe keeps a failed confirm inside the sheet, so closing it says 'canceled' even after a charge. Before I let the user pay again, I ask Stripe for the PaymentIntent's status. If I can't ask, I warn instead of staying silent."
+- **Term.** Unknown outcome. Double charge. Source of truth.
+
+### 6.18 An audiobook played only after the whole file had downloaded
+_Covered by `useAudiobookPlayer.test.tsx` and `downloadFile.test.ts`. Streaming is not yet verified on device._
+
+- **Symptom.** Opening an audiobook online for the first time showed a spinner until the whole MP3 had downloaded, often 100 MB or more. On a weak connection the user waited minutes before hearing anything. If the network dropped mid-download, the spinner could stay forever.
+- **Cause.** The player awaited `downloadFile` before setting `audioUrl`, and streamed the link only when the download threw. On iOS, `createDownloadResumable` defaults to a background session, which keeps retrying instead of failing when the network is down, so the await never ended. The download was also never shared: opening the player twice, or a refetch bringing a newly signed link, started a second download on the same `.download` file, and one could delete the other's temp file.
+- **Fix.** Online with no file on disk, the player streams the link at once and starts the download without waiting for it. The source is set once (`setAudioUrl(current => current ?? uri)`), so a new link or a finished download never swaps it mid-play; the file plays from the next open. The downloaded record is saved from an effect when the download finishes, so a download that ends after the player closed, or after logout, saves nothing; the next online open saves it. `downloadFile` keeps one download in flight per path, and a second call joins it. The temp file, the `200` check and the move are unchanged (3.4, 3.5). Leaving the player keeps the download going, it runs in the background, on any network, and a half download starts again rather than resuming (product decisions).
+- **Say it.** "Playback should never wait for a cache. I stream the link at once and fill the cache in the background, and I never swap the source mid-play, because that makes the audio jump. The offline copy only counts once it is complete, and two callers asking for the same file share one download."
+- **Term.** Stream while caching. Request deduplication. Background session.
+
+### 6.19 An e-book download that ended after logout saved the record for the next account
+_Covered by `useEbookReader.test.tsx`. Found in code review, not seen on a device._
+
+- **Symptom.** Not reported. The path: user A opens an e-book, closes the reader and logs out before the download ends. Logout deletes the book folders and records (6.11). The download keeps going, moves the PDF back into place and saves the record. User B logs in on the same phone, goes offline, and Library lists and opens user A's book.
+- **Cause.** In `useEbookReader`, `saveDownloadedBook` ran after the download and before the `if (cancelled) return` check. Every other step after an `await` checked first. No test covered the online path, so even deleting the save line left the suite green.
+- **Fix.** The `cancelled` check moved above `saveDownloadedBook`. A download that ends after the reader closed leaves the PDF on disk with no record, so it never opens offline; the next online open confirms access with the API, skips the download and saves the record. Logout deletes the orphan file. Two tests: an open reader saves the record, a closed one saves nothing. The closed one was red before the fix. The audiobook does not have this bug since 6.18, because it saves from an effect.
+- **Known limits.** An expired session logs out while the reader is open: the keys are cleared before the navigation unmounts the reader, so a download ending in that one render still saves. Reopening the reader during a download joins it (6.18), and its percent stays at 0 until the end.
+- **Say it.** "Work that finishes late must check it still has the right to write. My download kept running after the user left and logged out, then saved a record the next account could see. I moved the check before the write and tested both sides: open saves, closed does not."
+- **Term.** Race condition. Stale write. Cancellation.
+
+### 6.20 A failed refresh hid saved data behind an error screen
+_Covered by `LibraryScreen.test.tsx` and `ArticleScreen.test.tsx`. (not yet verified on device)_
+
+- **Symptom.** Library, Explore and the detail screens (book, article, event, video, podcast, community) showed their error screen whenever a request failed, even with data already on screen. With the API cache now saved to disk, an offline cold start has saved data and a failed refetch, so the user would see "We couldn't load" instead of their books. It already happened online when a pull to refresh failed. Settings showed "Couldn't load profile" over a cached user.
+- **Cause.** The screens checked `isError` first (`if (isError)`, `isError || !book`). RTK Query keeps the last good `data` after a failed refetch, so `isError` and data are both true at once. Only Home checked for data (`isError && homeSections.length === 0`).
+- **Fix.** Each screen shows its error only when it has nothing to show: `isError && items.length === 0` on the lists, `!book` on the detail screens. The loading branch still runs first, so a screen with no data yet shows its skeleton. The `isError` prop on `UserProfileCard` became unused and was deleted. Known limit: a Library or Explore filter with no matching items shows the error, not the empty state, when the refresh fails.
+- **Say it.** "An error is only worth a full screen when there is nothing else to show. RTK Query keeps the last good data after a failed refetch, so I check for data, not for the error flag. Stale data the user can read beats an error they can only retry."
+- **Term.** Offline first. Stale while revalidate. Graceful degradation.
+
+### 6.21 A cold start with no network showed nothing the phone had already loaded
+_Covered by `apiCache.test.ts`, `apiCacheVersion.test.ts`, `resetCacheOnLogout.test.ts` and `useLibraryData.test.tsx`. (not yet verified on device)_
+
+- **Symptom.** Opening the app with no network showed an error with Retry on Home, Explore and every detail screen, though the user had seen all of it minutes before. Library only listed downloaded books. Online, every launch started on skeletons.
+- **Cause.** RTK Query kept responses in memory only, so a cold start began with an empty cache.
+- **Fix.** `src/store/apiCache.ts` saves chosen read-only endpoints (home, books, book detail, articles, events, communities list, media, `getMe`) to AsyncStorage through `redux-persist`, one key per API slice, `fulfilled` entries only. `master` and `fileUrl` are stripped, because the backend signs them for 1 hour. Saved entries load back through `extractRehydrationInfo`, older than 30 days are dropped, and a changed `API_CACHE_VERSION` drops the whole cache. `refetchOnMountOrArgChange: 300` makes the first mount refresh in the background, since RTK Query does not fetch when it already has data. `keepUnusedDataFor` is 7 days so saved entries are not thrown away minutes after launch. Logout deletes the saved keys from disk at once. A tripwire test fails when a persisted response type changes without a version bump. Library lists downloaded books only when there is no cache. Money, chat and reviews are never saved.
+- **Known limits.** A video or podcast page shows offline without a player, because `fileUrl` is not saved. An image the phone never cached stays blank offline.
+- **Say it.** "I made the app offline first with a persisted RTK Query cache. Only read-only endpoints are saved, never money or chat, and never a signed link that expires. The cache is versioned, so new code never reads an old shape, aged out after 30 days, and wiped on logout. Saved data shows at once and refreshes in the background."
+- **Term.** Offline first. Persisted cache. Stale while revalidate. Cache versioning.
+
+### 6.22 A page that failed offline blamed the content, not the connection
+_Covered by `UScreenError.test.tsx`. Seen on the simulator before the fix. (fix not yet verified on device)_
+
+- **Symptom.** Offline, opening a page that was never loaded (a book, a video, an article) showed "Oops! Something went wrong, Unable to load book details". The banner above it said "You're offline", but the card did not.
+- **Cause.** Each detail screen passes its own message to `UScreenError`, and none of them looked at the network state.
+- **Fix.** `UScreenError` reads `useIsOnline()`. Offline, it shows "You're offline, Connect to the internet to load this page." whatever message the screen passed. One change covers all 12 screens that use it.
+- **Say it.** "The error card is shared, so I put the offline check in the card, not in each screen. Every error screen now tells the user the real reason."
+- **Term.** Single source of truth. Fix at the shared component.
 
 ## 7. Accessibility
 

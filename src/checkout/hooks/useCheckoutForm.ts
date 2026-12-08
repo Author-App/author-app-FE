@@ -4,6 +4,7 @@ import { useFormik } from 'formik';
 import { shippingAddressValidationSchema } from '@/src/utils/validator';
 import { haptics } from '@/src/utils/haptics';
 import { usePrintCheckout } from '@/src/hooks/usePrintCheckout';
+import { useIsOnline } from '@/src/hooks/useIsOnline';
 import { getSavedShippingAddress, saveShippingAddress } from '@/src/storage/checkoutStorage';
 import type { ShippingAddress } from '@/src/types/api/print.types';
 import { SHIPPING_CONFIG } from '@/src/types/api/print.types';
@@ -52,6 +53,7 @@ export function useCheckoutForm({ bookId, onSuccess, onError }: UseCheckoutFormO
     []
   );
 
+  const isOnline = useIsOnline();
   const [quantity, setQuantity] = useState(1);
   const [isReady, setIsReady] = useState(false);
   // True from the moment params change until their quote settles, so Pay never uses an old price
@@ -99,7 +101,8 @@ export function useCheckoutForm({ bookId, onSuccess, onError }: UseCheckoutFormO
 
   const prevQuantity = useRef(quantity);
   useEffect(() => {
-    if (!isReady || !isValid || !dirty) {
+    // Offline, a quote can only fail; the effect runs again when the connection returns
+    if (!isOnline || !isReady || !isValid || !dirty) {
       setIsPending(false);
       return;
     }
@@ -119,7 +122,7 @@ export function useCheckoutForm({ bookId, onSuccess, onError }: UseCheckoutFormO
       isCurrent = false;
       clearTimeout(timer);
     };
-  }, [isReady, isValid, dirty, quantity, values, bookId, getQuote, requoteKey]);
+  }, [isOnline, isReady, isValid, dirty, quantity, values, bookId, getQuote, requoteKey]);
 
   const handleQuantityChange = useCallback((n: number) => {
     if (n >= 1 && n <= MAX_QUANTITY) setQuantity(n);
@@ -152,7 +155,8 @@ export function useCheckoutForm({ bookId, onSuccess, onError }: UseCheckoutFormO
     quoteError,
     isCreatingOrder,
     handlePlaceOrder,
-    canPay: isValid && dirty && !!quote && !isQuoting && !quoteError && !isCreatingOrder,
+    isOnline,
+    canPay: isOnline && isValid && dirty && !!quote && !isQuoting && !quoteError && !isCreatingOrder,
     refs,
   };
 }

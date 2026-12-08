@@ -23,7 +23,6 @@ const SettingsScreen = () => {
   const {
     user,
     isLoading,
-    isError,
     isDeleting,
     refetch,
     notificationsEnabled,
@@ -67,7 +66,6 @@ const SettingsScreen = () => {
       >
         <Layout
           user={user}
-          isError={isError}
           onRetry={refetch}
           sections={settingsSections}
           renderOptionRight={renderOptionRightComponent}

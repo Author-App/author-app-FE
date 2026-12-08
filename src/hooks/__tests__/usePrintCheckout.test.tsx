@@ -6,13 +6,22 @@ import { usePrintCheckout } from '../usePrintCheckout';
 import { printApi } from '@/src/store/api/printApi';
 import { makePrintStore, type PrintStore } from '@/src/test-utils/printStore';
 import type { ShippingAddress } from '@/src/types/api/print.types';
+import { UNCONFIRMED_PAYMENT_MESSAGE } from '@/src/services/payment.service';
 
 // Stripe is a third-party SDK: the boundary we fake. Each test sets what the sheet returns.
 const mockInitPaymentSheet = jest.fn();
 const mockPresentPaymentSheet = jest.fn();
+const mockRetrievePaymentIntent = jest.fn();
 jest.mock('@stripe/stripe-react-native', () => ({
-  useStripe: () => ({ initPaymentSheet: mockInitPaymentSheet, presentPaymentSheet: mockPresentPaymentSheet }),
+  useStripe: () => ({
+    initPaymentSheet: mockInitPaymentSheet,
+    presentPaymentSheet: mockPresentPaymentSheet,
+    retrievePaymentIntent: mockRetrievePaymentIntent,
+  }),
 }));
+
+const canceled = { error: { code: 'Canceled', message: 'The payment flow has been canceled' } };
+const paymentIntent = (status: string) => ({ paymentIntent: { status } });
 
 type Reply = { status?: number; body: unknown };
 
@@ -85,6 +94,7 @@ const orderBodies = (fetchMock: jest.Mock) =>
 beforeEach(() => {
   mockInitPaymentSheet.mockResolvedValue({});
   mockPresentPaymentSheet.mockResolvedValue({});
+  mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('RequiresPaymentMethod'));
 });
 
 // Clears RTK Query's cache timers, or Jest waits on them after the run
@@ -190,14 +200,58 @@ describe('usePrintCheckout: paying', () => {
     return { ...rendered, fetchMock };
   };
 
-  it('shows nothing when the user cancels the payment sheet', async () => {
-    mockPresentPaymentSheet.mockResolvedValue({ error: { code: 'Canceled', message: 'The payment flow has been canceled' } });
+  it('shows nothing when the user closes the sheet and Stripe has not charged the card', async () => {
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
     const { result, onError, onSuccess } = await renderWithQuote(['paid']);
 
     await act(() => result.current.createOrder());
 
     expect(onError).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('confirms the order when the user closes the sheet after Stripe charged the card', async () => {
+    // A confirm that lost its answer stays in the sheet; closing it then says Canceled
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
+    mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('Succeeded'));
+    const { result, onError, onSuccess } = await renderWithQuote(['paid']);
+
+    await act(() => result.current.createOrder());
+
+    expect(onSuccess).toHaveBeenCalledWith('order-1', true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("warns against paying again when the sheet closes and Stripe can't be asked", async () => {
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
+    mockRetrievePaymentIntent.mockResolvedValue({ error: { code: 'Unknown', message: 'The Internet connection appears to be offline.' } });
+    const { result, onError, onSuccess } = await renderWithQuote(['paid']);
+
+    await act(() => result.current.createOrder());
+
+    expect(onError).toHaveBeenCalledWith(UNCONFIRMED_PAYMENT_MESSAGE);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('confirms the order when the sheet reports a failure but Stripe charged the card', async () => {
+    mockPresentPaymentSheet.mockResolvedValue({ error: { code: 'Failed', message: 'An error occurred' } });
+    mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('Succeeded'));
+    const { result, onError, onSuccess } = await renderWithQuote(['paid']);
+
+    await act(() => result.current.createOrder());
+
+    expect(onSuccess).toHaveBeenCalledWith('order-1', true);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('treats a charge still processing as paid, never as a reason to pay again', async () => {
+    mockPresentPaymentSheet.mockResolvedValue(canceled);
+    mockRetrievePaymentIntent.mockResolvedValue(paymentIntent('Processing'));
+    const { result, onSuccess } = await renderWithQuote(['paid']);
+
+    await act(() => result.current.createOrder());
+
+    expect(onSuccess).toHaveBeenCalledWith('order-1', true);
   });
 
   it('confirms the order once the server reports it paid', async () => {
@@ -266,6 +320,23 @@ describe('usePrintCheckout: paying', () => {
       await payAndWait(result.current.createOrder);
 
       expect(onSuccess).toHaveBeenCalledWith('order-1', true);
+    });
+
+    it('keeps Pay busy between polls, so a second order cannot be placed', async () => {
+      const { result, onSuccess } = await renderWithQuote(['payment_pending', 'paid']);
+
+      let paying!: Promise<void>;
+      await act(async () => {
+        paying = result.current.createOrder();
+      });
+      // Halfway through the 2 second wait, no request is in flight
+      await act(() => jest.advanceTimersByTimeAsync(1000));
+      expect(result.current.isCreatingOrder).toBe(true);
+
+      await act(() => jest.advanceTimersByTimeAsync(1000));
+      await act(() => paying);
+      expect(onSuccess).toHaveBeenCalled();
+      expect(result.current.isCreatingOrder).toBe(false);
     });
 
     it('leaves checkout, unconfirmed, when the card is charged but confirmation times out', async () => {
