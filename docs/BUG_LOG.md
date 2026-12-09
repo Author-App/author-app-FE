@@ -302,6 +302,14 @@ _(not yet verified on device)_
 
 ---
 
+### 3.6 No lock screen or Control Center player, and Android stopped after 3 minutes
+
+- **Symptom.** Audiobooks and podcasts kept playing with the app in the background, but there was no player on the lock screen, in Control Center or in the Android notification shade. The only way to pause was to open the app. App Review rejected 1.3.0 under guideline 2.5.4 because it could not find the feature behind the `audio` background mode.
+- **Cause.** `shouldPlayInBackground: true` only keeps the sound going. The Now Playing controls are a separate opt-in per player, `setActiveForLockScreen`, and the app never called it. On Android that call also starts the media foreground service, and without that service Android stops background audio after about 3 minutes.
+- **Fix.** The shared `useAudioPlayer` takes a `lockScreen` option (title, artist, cover) and calls `setActiveForLockScreen` with 10 second skip buttons. Both screens pass it. No cleanup code: releasing the player clears the controls on both platforms. _(not yet verified on device)_
+- **Say it.** "Background audio and lock screen controls are two different things. The first keeps the sound playing, the second registers a media session with the OS. On Android the media session is also what keeps the process alive, so without it a long chapter cut out after three minutes."
+- **Term.** Media session. Now Playing info. Foreground service.
+
 ## 4. Navigation and memory
 
 ### 3.5 A broken audiobook download was cached forever

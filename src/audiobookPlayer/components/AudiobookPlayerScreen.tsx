@@ -43,7 +43,12 @@ export function AudiobookPlayerScreen() {
     refetch,
   } = useAudiobookPlayer(bookId);
 
-  const audio = useAudioPlayer(audioUrl, { autoPlay: true, initialPosition, onProgressUpdate: handleProgressUpdate });
+  const audio = useAudioPlayer(audioUrl, {
+    autoPlay: true,
+    initialPosition,
+    onProgressUpdate: handleProgressUpdate,
+    lockScreen: book && { title: book.title, artist: book.author, artworkUrl: book.thumbnail ?? undefined },
+  });
 
   const scrollY = useSharedValue(0);
   const playerBottom = useSharedValue(600);
