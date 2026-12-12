@@ -73,12 +73,13 @@ jobs:
       - name: Create Google Service Account JSON
         run: echo '${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}' > google-service-account.json
 
+      # First, so a failed store submission never skips the tester build
+      - name: Build the matching tester binary
+        run: eas build --platform all --profile preview --non-interactive --no-wait
+
       # --auto-submit submits the build this command made, never "the latest build on EAS"
       - name: Build and submit to the stores
         run: eas build --platform all --profile production --auto-submit --non-interactive
-
-      - name: Build the matching tester binary
-        run: eas build --platform all --profile preview --non-interactive --no-wait
 
   manual:
     name: Manual build
