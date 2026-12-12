@@ -12,7 +12,9 @@ export function useAudioPlayer(
     initialPosition = 0,
     onProgressUpdate,
     onPlaybackComplete,
+    lockScreen,
   } = options;
+  const { title, artist, artworkUrl } = lockScreen ?? {};
 
   const isMountedRef = useRef(true);
   // Seek and autoplay run once per file, not on every status tick
@@ -56,6 +58,16 @@ export function useAudioPlayer(
       isMountedRef.current = false;
     };
   }, [fileUrl]);
+
+  // Also keeps Android playing past about 3 minutes in the background: it starts the media service
+  useEffect(() => {
+    if (!fileUrl || !title) return;
+    player.setActiveForLockScreen(
+      true,
+      { title, artist, artworkUrl },
+      { showSeekForward: true, showSeekBackward: true }
+    );
+  }, [player, fileUrl, title, artist, artworkUrl]);
 
   useEffect(() => {
     const onStatus = (status: AudioStatus) => {

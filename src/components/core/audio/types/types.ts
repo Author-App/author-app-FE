@@ -1,4 +1,4 @@
-import type { AudioPlayer } from 'expo-audio';
+import type { AudioMetadata, AudioPlayer } from 'expo-audio';
 
 export interface AudioProgressData {
   position: number; 
@@ -11,6 +11,7 @@ export interface UseAudioPlayerOptions {
   initialPosition?: number;
   onProgressUpdate?: (data: AudioProgressData) => void;
   onPlaybackComplete?: () => void;
+  lockScreen?: AudioMetadata;
 }
 
 export interface UseAudioPlayerReturn {

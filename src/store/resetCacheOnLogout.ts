@@ -13,6 +13,7 @@ import { pushTokenApi } from './api/pushTokenApi';
 import { bugReportApi } from './api/bugReportApi';
 import { persistedApiKeys } from './apiCache';
 import { logOut } from './slices/authSlice';
+import { clearPushToken } from './slices/pushTokenSlice';
 import { clearAllBookStorage } from '@/src/storage/bookProgress';
 import { deleteDownloadedBooks } from '@/src/storage/bookFiles';
 
@@ -26,6 +27,8 @@ resetCacheOnLogout.startListening({
   actionCreator: logOut,
   effect: async (_, { dispatch }) => {
     APIS.forEach((api) => dispatch(api.util.resetApiState()));
+    // The saved token means "this account has it", so the next account must send it again
+    dispatch(clearPushToken());
     // redux-persist writes later, so a kill before that write would leave this account's queries on disk.
     await Promise.all([
       AsyncStorage.multiRemove([...persistedApiKeys]),

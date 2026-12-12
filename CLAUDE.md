@@ -362,9 +362,8 @@ After each fix, add a short summary below: 5 or 6 lines of simple English, what 
 
 Offline and poor connectivity, P0 first: P0, P1.1 (offline reading), P1.2 (delete downloads on logout) and P1.3 (refetch on reconnect, offline banner) P1.4 (Pay offline), P1.4b (charged but unconfirmed e-book), P1.5 (retry GETs), P1.6 (closed sheet after a charge) and P1.7 (stream audiobooks while downloading) are done, and checked in the simulator except a cold start offline (Release build, at the end). P1.6 and P1.7 are not yet checked on a device. P2 (persisted cache) is done in Jest; the Release cold start offline is not checked yet. Backend, later: reuse the same print order on retry with an `Idempotency-Key` per quote.
 
-1. The push token is POSTed on every app open, with no comparison against the last one sent. A write on every launch for a value that almost never changes.
-2. Rewrite `authStorage.test.ts` against the real boundary.
-3. Delete `src/utils/registerForPushNotifications.ts`. Zero callers.
-4. `apiErrorHandler` reads `payload.data.data.message.failed`, four levels deep with no guard.
+1. Rewrite `authStorage.test.ts` against the real boundary.
+2. Delete `src/utils/registerForPushNotifications.ts`. Zero callers.
+3. `apiErrorHandler` reads `payload.data.data.message.failed`, four levels deep with no guard.
 
 Do not start any of these without walking through the seven steps above first.

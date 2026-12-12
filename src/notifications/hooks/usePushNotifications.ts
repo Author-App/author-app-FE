@@ -3,11 +3,13 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
+import { getNetworkStateAsync } from 'expo-network';
 import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
 import { setPushToken } from '@/src/store/slices/pushTokenSlice';
 import { selectPushToken } from '@/src/store/selectors/pushTokenSelectors';
 import { useRegisterPushTokenMutation } from '@/src/store/api/pushTokenApi';
 import { sentryService } from '@/src/services/sentry';
+import { useIsOnline } from '@/src/hooks/useIsOnline';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -29,6 +31,7 @@ export const usePushNotifications = (): UsePushNotificationsReturn => {
   const dispatch = useAppDispatch();
   const expoPushToken = useAppSelector(selectPushToken);
   const [registerPushToken] = useRegisterPushTokenMutation();
+  const isOnline = useIsOnline();
   
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
 
@@ -168,41 +171,46 @@ export const usePushNotifications = (): UsePushNotificationsReturn => {
         isDevice: Device.isDevice,
       });
       
-      // Store token in Redux
-      dispatch(setPushToken(token));
-
-      // Register token with backend - isolated try/catch so failure doesn't break permission flow
-      try {
-        await registerPushToken({ pushToken: token });
+      if (token === expoPushToken) {
         sentryService.addBreadcrumb({
           category: 'notification',
-          message: 'Push token registered with backend',
+          message: 'Push token unchanged, already registered',
           level: 'info',
         });
-      } catch (postError) {
-        // User already granted permission - log error but don't break flow
+        return;
+      }
+
+      // Saved only after the server has it, so a failed POST is tried again on the next start
+      const result = await registerPushToken({ pushToken: token });
+      if (result.error) {
         sentryService.addBreadcrumb({
           category: 'notification',
           message: 'Failed to register push token with backend',
           level: 'error',
         });
-        sentryService.captureError(postError, {
-          tags: { type: 'push_token_sync_error' },
-          extra: { action: 'registerPushToken' },
-        });
+        return;
       }
+      dispatch(setPushToken(token));
+      sentryService.addBreadcrumb({
+        category: 'notification',
+        message: 'Push token registered with backend',
+        level: 'info',
+      });
     } catch (error) {
       sentryService.captureError(error, {
         tags: { type: 'notification_error' },
         extra: { action: 'registerForPushNotifications' },
       });
     }
-  }, [dispatch, registerPushToken]);
+  }, [dispatch, registerPushToken, expoPushToken]);
 
-  // Re-sync token on app start when permission is already granted
+  // Re-sync on start and when the network returns. Offline, Expo's token fetch fails into Sentry;
+  // the OS is asked too, because the online flag starts true until the first network event.
   useEffect(() => {
     const syncTokenOnStart = async () => {
-      if (!Device.isDevice) return;
+      if (!Device.isDevice || !isOnline) return;
+      const { isInternetReachable } = await getNetworkStateAsync();
+      if (isInternetReachable === false) return;
 
       const { status } = await Notifications.getPermissionsAsync();
       if (status === 'granted') {
@@ -216,7 +224,7 @@ export const usePushNotifications = (): UsePushNotificationsReturn => {
     };
 
     syncTokenOnStart();
-  }, []);
+  }, [isOnline]);
 
   useEffect(() => {
     // Listener for notifications received while app is in foreground

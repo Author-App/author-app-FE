@@ -12,6 +12,7 @@ import UScreenError from '@/src/components/core/feedback/UScreenError';
 import { AudioSkeleton, useAudioPlayer } from '@/src/components/core/audio';
 import { usePodcastDetail } from '../hooks/usePodcastDetail';
 import { useSaveMediaProgress } from '@/src/hooks/useSaveMediaProgress';
+import { AUTHOR_PROFILE } from '@/src/profile/data/authorData';
 import PodcastCompact from './layouts/PodcastCompact';
 import PodcastExpanded, { PodcastExpandedSkeleton } from './layouts/PodcastExpanded';
 
@@ -32,6 +33,7 @@ export function PodcastDetailScreen() {
     autoPlay: true,
     initialPosition,
     onProgressUpdate: handleProgressUpdate,
+    lockScreen: podcast && { title: podcast.name, artist: AUTHOR_PROFILE.name, artworkUrl: podcast.thumbnail },
   });
 
   const backButton = (
