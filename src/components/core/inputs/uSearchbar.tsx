@@ -77,7 +77,8 @@ const USearchbar = ({
       <Feather name="search" size={20} color={muted} />
 
       <Input
-        ref={inputRef}
+        // Tamagui 1.126 types this ref without focus(); at runtime it is React Native's TextInput
+        ref={inputRef as never}
         flex={1}
         value={search}
         onChangeText={onSearchChange}

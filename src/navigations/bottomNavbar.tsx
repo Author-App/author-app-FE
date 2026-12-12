@@ -26,7 +26,7 @@ const Capsule = styled(XStack, {
   boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
 });
 
-const BottomNavbar = React.memo(({ state, navigation }: BottomTabBarProps) => {
+const BottomNavbar = React.memo(({ state, descriptors, navigateToTab }: BottomTabBarProps) => {
   const { offset } = useTabBarInset();
   const { width } = useWindowDimensions();
   const isWide = getSizeClass(width) !== 'compact';
@@ -38,12 +38,12 @@ const BottomNavbar = React.memo(({ state, navigation }: BottomTabBarProps) => {
 
       if (isFocused) {
         // Re-tapping the active tab resets every tab, not just this one
-        navigation.reset({ index: 0, routes: [{ name: route.name }] });
+        descriptors[route.key].navigation.reset({ index: 0, routes: [{ name: route.name }] });
       } else {
-        navigation.navigate(route.name, route.params);
+        navigateToTab(route.key);
       }
     },
-    [navigation]
+    [descriptors, navigateToTab]
   );
 
   return (

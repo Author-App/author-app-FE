@@ -4,7 +4,6 @@ import BottomNavbar from './bottomNavbar';
 const BottomNavTabLayout = () => {
   return (
     <Tabs
-      initialRouteName="(home)"
       screenOptions={{
         headerShown: false,
       }}

@@ -69,6 +69,7 @@
       "expo-asset",
       "expo-video",
       "./plugins/withPodsDeploymentTarget",
+      "./plugins/withStripeCocoaPods",
       "expo-image",
       [
         "expo-splash-screen",
@@ -79,7 +80,8 @@
           "backgroundColor": "#020103"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true

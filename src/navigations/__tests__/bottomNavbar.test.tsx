@@ -5,17 +5,17 @@ import BottomNavbar from '../bottomNavbar';
 
 const ROUTE_NAMES = ['(home)', 'explore', 'library', 'profile', 'settings'];
 
-// React Navigation hands the tab bar its state and navigation object as props.
-// We own neither, so the test builds plain fakes and reads what the bar called.
+// Expo Router hands the tab bar its state, navigateToTab and each tab's descriptor as props.
+// We own none of them, so the test builds plain fakes and reads what the bar called.
 const renderNavbar = (activeIndex = 0) => {
-  const navigation = { navigate: jest.fn(), reset: jest.fn() };
-  const state = {
-    index: activeIndex,
-    routes: ROUTE_NAMES.map((name) => ({ key: `${name}-key`, name })),
-  };
+  const navigation = { navigateToTab: jest.fn(), reset: jest.fn() };
+  const routes = ROUTE_NAMES.map((name) => ({ key: `${name}-key`, name }));
+  const descriptors = Object.fromEntries(routes.map((r) => [r.key, { navigation: { reset: navigation.reset } }]));
 
   renderWithProviders(
-    <BottomNavbar {...({ state, navigation } as unknown as BottomTabBarProps)} />
+    <BottomNavbar
+      {...({ state: { index: activeIndex, routes }, descriptors, navigateToTab: navigation.navigateToTab } as unknown as BottomTabBarProps)}
+    />
   );
 
   return navigation;
@@ -42,7 +42,7 @@ describe('BottomNavbar', () => {
 
     fireEvent.press(screen.getByRole('button', { name: 'Explore' }));
 
-    expect(navigation.navigate).toHaveBeenCalledWith('explore', undefined);
+    expect(navigation.navigateToTab).toHaveBeenCalledWith('explore-key');
     expect(navigation.reset).not.toHaveBeenCalled();
   });
 
@@ -52,7 +52,7 @@ describe('BottomNavbar', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Home' }));
 
     expect(navigation.reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: '(home)' }] });
-    expect(navigation.navigate).not.toHaveBeenCalled();
+    expect(navigation.navigateToTab).not.toHaveBeenCalled();
   });
 
   describe('on an iPad', () => {
