@@ -71,6 +71,10 @@ export interface MediaResponse {
   progress?: MediaProgress;
 }
 
+export interface MediaDetailResponse extends MediaResponse {
+  moreMedia?: MediaResponse[];
+}
+
 export interface MediaListResponse {
   media: MediaResponse[];
   pagination: ExplorePagination;

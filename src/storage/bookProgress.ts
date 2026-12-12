@@ -1,7 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { BookResponse } from "@/src/types/api/library.types";
 
 const PROGRESS_PREFIX = "BOOK_PDF_PROGRESS_";
 const URL_CACHE_PREFIX = "BOOK_URL_CACHE_";
+const DOWNLOADED_PREFIX = "BOOK_DOWNLOADED_";
 const URL_EXPIRY_MS = 55 * 60 * 1000; // 55 minutes (5 min buffer before 1 hour expiry)
 
 
@@ -74,6 +76,22 @@ export const clearCachedSignedUrl = async (bookId: string): Promise<void> => {
 export const clearAllBookStorage = async (): Promise<void> => {
   const keys = await AsyncStorage.getAllKeys();
   await AsyncStorage.multiRemove(
-    keys.filter((key) => key.startsWith(PROGRESS_PREFIX) || key.startsWith(URL_CACHE_PREFIX))
+    keys.filter((key) => [PROGRESS_PREFIX, URL_CACHE_PREFIX, DOWNLOADED_PREFIX].some((prefix) => key.startsWith(prefix)))
   );
+};
+
+// The signed link expires within the hour, so it is not kept
+export const saveDownloadedBook = async ({ master: _master, ...book }: BookResponse): Promise<void> => {
+  await AsyncStorage.setItem(`${DOWNLOADED_PREFIX}${book.id}`, JSON.stringify(book));
+};
+
+export const getDownloadedBook = async (bookId: string): Promise<BookResponse | null> => {
+  const data = await AsyncStorage.getItem(`${DOWNLOADED_PREFIX}${bookId}`);
+  return data ? JSON.parse(data) : null;
+};
+
+export const getDownloadedBooks = async (): Promise<BookResponse[]> => {
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(DOWNLOADED_PREFIX));
+  const entries = await AsyncStorage.multiGet(keys);
+  return entries.flatMap(([, value]) => (value ? [JSON.parse(value)] : []));
 };

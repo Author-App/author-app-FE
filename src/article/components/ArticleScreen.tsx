@@ -17,7 +17,7 @@ import ArticleExpanded, { ArticleExpandedSkeleton } from './layouts/ArticleExpan
 export function ArticleScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { article, isLoading, isRefreshing, isError, refetch } = useArticleData(id);
+  const { article, isLoading, isRefreshing, refetch } = useArticleData(id);
 
   const { size, side } = useLayoutClass();
   const refresh = useURefreshControl({
@@ -55,7 +55,7 @@ export function ArticleScreen() {
     );
   }
 
-  if (isError || !article) {
+  if (!article) {
     return (
       <YStack flex={1} bg="$bgReading" pt={top} pb={bottom}>
         {backButton}

@@ -9,6 +9,7 @@ import { NeonButton } from '@/src/components/core/buttons/neonButton';
 import { formatPrice } from '@/src/utils/currency';
 import type { BookResponse } from '@/src/types/api/library.types';
 import { getBookTypeLabel, isPrintBook } from '@/src/utils/bookHelpers';
+import { useIsOnline } from '@/src/hooks/useIsOnline';
 
 // The design's cap on the inline price and button
 const INLINE_MAX = 420;
@@ -37,12 +38,15 @@ export function BookActions({
   const isPrint = isPrintBook(book.type);
   // Print books are never "opened": owning one still means ordering another copy
   const canOpen = hasAccess && !isPrint;
+  // A purchase needs the server; opening a downloaded book and print checkout do not
+  const isBuyBlocked = !useIsOnline() && !canOpen && !isPrint;
 
   const action = canOpen
     ? { label: isAudiobook ? 'Listen Now' : 'Read Now', icon: isAudiobook ? 'headset-outline' : 'book-outline' }
     : { label: isPrint ? 'Order' : 'Buy', icon: 'bag-outline' };
 
   const handlePress = () => {
+    if (isBuyBlocked) return;
     if (canOpen) return onStartReading();
     if (isPrint) {
       return router.push({ pathname: '/(app)/checkout/[bookId]', params: { bookId: book.id } });
@@ -79,6 +83,8 @@ export function BookActions({
       <NeonButton
         flex={1}
         onPress={handlePress}
+        disabled={isBuyBlocked}
+        tone={isBuyBlocked ? 'neutral' : 'primary'}
         // Only a digital purchase waits on a request; print goes to checkout
         loading={isPurchasing && !isPrint}
         accessibilityLabel={action.label}

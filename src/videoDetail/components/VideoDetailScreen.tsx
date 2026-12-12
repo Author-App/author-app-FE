@@ -23,7 +23,7 @@ export function VideoDetailScreen() {
   const { width } = useWindowDimensions();
   const { size, side } = useLayoutClass();
 
-  const { video, relatedVideos, formattedDuration, isLoading, isError, refetch } = useVideoDetail(videoId);
+  const { video, relatedVideos, formattedDuration, isLoading, refetch } = useVideoDetail(videoId);
 
   const initialPosition = (video?.progress?.currentPositionSec ?? 0) * 1000;
 
@@ -66,7 +66,7 @@ export function VideoDetailScreen() {
     );
   }
 
-  if (isError || !video) {
+  if (!video) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}

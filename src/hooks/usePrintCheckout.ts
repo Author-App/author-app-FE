@@ -3,6 +3,7 @@ import { useStripe } from '@stripe/stripe-react-native';
 import { useGetPrintQuoteMutation, useCreatePrintOrderMutation, useLazyGetPrintOrderStatusQuery } from '@/src/store/api/printApi';
 import { sentryService } from '@/src/services/sentry';
 import { extractErrorMessage } from '@/src/services/error.service';
+import { readChargeState, UNCONFIRMED_PAYMENT_MESSAGE } from '@/src/services/payment.service';
 import type { 
   ShippingAddress, 
   ShippingOption, 
@@ -74,11 +75,13 @@ export function usePrintCheckout(options: UsePrintCheckoutOptions = {}): UsePrin
   const latestQuoteRequest = useRef(0);
 
   // Stripe
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet, retrievePaymentIntent } = useStripe();
 
   // RTK Query
   const [getPrintQuote, { isLoading: isGettingQuote }] = useGetPrintQuoteMutation();
-  const [createPrintOrder, { isLoading: isCreatingOrder }] = useCreatePrintOrderMutation();
+  const [createPrintOrder] = useCreatePrintOrderMutation();
+  // Covers the sheet and the polls too, so Pay cannot place a second order while one is being paid
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [getPrintOrderStatus] = useLazyGetPrintOrderStatusQuery();
 
   // Get quote from Lulu
@@ -222,6 +225,7 @@ export function usePrintCheckout(options: UsePrintCheckoutOptions = {}): UsePrin
       bookId: orderParams.bookId, 
       type: 'print_order' 
     });
+    setIsCreatingOrder(true);
 
     try {
       // 1. Create print order
@@ -270,18 +274,25 @@ export function usePrintCheckout(options: UsePrintCheckoutOptions = {}): UsePrin
       const { error: paymentError } = await presentPaymentSheet();
 
       if (paymentError) {
-        if (paymentError.code === 'Canceled') {
-          sentryService.trackPaymentStep('cancelled', { 
-            bookId: orderParams.bookId, 
+        const isCanceled = paymentError.code === 'Canceled';
+        if (!isCanceled) {
+          sentryService.captureStripeError(paymentError, 'present_payment_sheet', {
+            bookId: orderParams.bookId,
             printOrderId,
           });
-          return;
         }
-        sentryService.captureStripeError(paymentError, 'present_payment_sheet', { 
-          bookId: orderParams.bookId, 
-          printOrderId,
-        });
-        throw new Error(paymentError.message);
+        const chargeState = await readChargeState(retrievePaymentIntent, clientSecret);
+        if (chargeState === 'unknown') throw new Error(UNCONFIRMED_PAYMENT_MESSAGE);
+        if (chargeState === 'not_charged') {
+          if (isCanceled) {
+            sentryService.trackPaymentStep('cancelled', {
+              bookId: orderParams.bookId,
+              printOrderId,
+            });
+            return;
+          }
+          throw new Error(paymentError.message);
+        }
       }
 
       // 4. Verify payment
@@ -334,10 +345,6 @@ export function usePrintCheckout(options: UsePrintCheckoutOptions = {}): UsePrin
       else if (errorMsg.includes('no such payment_intent') || errorMsg.includes('no such payment intent')) {
         message = 'Payment configuration error. Please contact support.';
       }
-      // Payment cancelled by user
-      else if (errorMsg.includes('canceled') || errorMsg.includes('cancelled')) {
-        return; // Don't show error for user cancellation
-      }
       // Card declined
       else if (errorMsg.includes('declined') || errorMsg.includes('insufficient_funds')) {
         message = 'Your card was declined. Please try a different payment method.';
@@ -353,8 +360,10 @@ export function usePrintCheckout(options: UsePrintCheckoutOptions = {}): UsePrin
       }
       
       onErrorRef.current?.(message);
+    } finally {
+      setIsCreatingOrder(false);
     }
-  }, [quote, orderParams, createPrintOrder, initPaymentSheet, presentPaymentSheet, pollPaymentVerification]);
+  }, [quote, orderParams, createPrintOrder, initPaymentSheet, presentPaymentSheet, retrievePaymentIntent, pollPaymentVerification]);
 
   return {
     // Quote

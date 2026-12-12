@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { setupListeners } from '@reduxjs/toolkit/query';
 import { Toast } from '@/src/components/core/toast/toast';
 import { persistReducer, persistStore } from 'redux-persist';
 
@@ -13,6 +14,8 @@ import { ordersApi } from './api/ordersApi';
 import { printApi } from './api/printApi';
 import { pushTokenApi } from './api/pushTokenApi';
 import { bugReportApi } from './api/bugReportApi';
+import { persistApiReducer } from './apiCache';
+import { listenToNetwork } from './listenToNetwork';
 import { resetCacheOnLogout } from './resetCacheOnLogout';
 
 import authSlice, { type AuthState } from './slices/authSlice';
@@ -54,11 +57,11 @@ const rootReducer = combineReducers({
   auth: persistReducer(authPersistConfig, authSlice),
   pushToken: persistReducer(pushTokenPersistConfig, pushTokenSlice),
   [authApi.reducerPath]: authApi.reducer,
-  [homeApi.reducerPath]: homeApi.reducer,
-  [exploreApi.reducerPath]: exploreApi.reducer,
-  [mediaApi.reducerPath]: mediaApi.reducer,
-  [userApi.reducerPath]: userApi.reducer,
-  [libraryApi.reducerPath]: libraryApi.reducer,
+  [homeApi.reducerPath]: persistApiReducer(homeApi.reducerPath, homeApi.reducer),
+  [exploreApi.reducerPath]: persistApiReducer(exploreApi.reducerPath, exploreApi.reducer),
+  [mediaApi.reducerPath]: persistApiReducer(mediaApi.reducerPath, mediaApi.reducer),
+  [userApi.reducerPath]: persistApiReducer(userApi.reducerPath, userApi.reducer),
+  [libraryApi.reducerPath]: persistApiReducer(libraryApi.reducerPath, libraryApi.reducer),
   [ordersApi.reducerPath]: ordersApi.reducer,
   [printApi.reducerPath]: printApi.reducer,
   [pushTokenApi.reducerPath]: pushTokenApi.reducer,
@@ -86,6 +89,8 @@ export const store = configureStore({
       .concat(bugReportApi.middleware)
       .concat(apiErrorHandler),
 });
+
+setupListeners(store.dispatch, listenToNetwork);
 
 export const persistor = persistStore(store);
 

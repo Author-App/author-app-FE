@@ -1,5 +1,5 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
 import type { ApiResponse } from '@/src/types/api/common.types';
 
 interface RegisterPushTokenRequest {
@@ -12,7 +12,7 @@ interface PushTokenResponse {
 
 export const pushTokenApi = createApi({
   reducerPath: 'pushTokenApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
   tagTypes: ['PushToken'],
 
   endpoints: (builder) => ({

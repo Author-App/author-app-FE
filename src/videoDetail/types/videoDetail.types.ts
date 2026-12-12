@@ -6,4 +6,4 @@ export type {
 export type {
   MediaDetailResponse,
   MediaProgress,
-} from '@/src/store/api/mediaApi';
+} from '@/src/types/api/explore.types';

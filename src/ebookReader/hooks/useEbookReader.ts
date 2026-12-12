@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
+import { downloadFile } from '@/src/utils/downloadFile';
+import { ebookPath } from '@/src/storage/bookFiles';
 
 import { useLazyGetBookDetailQuery, useUpdateEbookProgressMutation } from '@/src/store/api/libraryApi';
 import type { BookResponse } from '@/src/types/api/library.types';
@@ -9,33 +11,13 @@ import {
   savePdfProgress,
   getCachedSignedUrl,
   cacheSignedUrl,
+  getDownloadedBook,
+  saveDownloadedBook,
   clearCachedSignedUrl,
 } from '@/src/storage/bookProgress';
 import type { ReaderStatus, ReadingProgress, ReaderBookInfo } from '../types/ebookReader.types';
 
-const PDF_CACHE_DIR = `${FileSystem.documentDirectory}books/`;
 const MIN_VALID_FILE_SIZE = 1000; // bytes
-
-const pdfPath = (bookId: string) => `${PDF_CACHE_DIR}${bookId}.pdf`;
-
-/**
- * Downloads to a temp file and only moves it into place on HTTP 200. downloadAsync does not throw
- * on an HTTP error, so writing straight to the final path could cache an error body or a partial
- * file that every later open would reuse.
- */
-async function downloadPdf(url: string, fileUri: string, onProgress: (percent: number) => void) {
-  const tempUri = `${fileUri}.download`;
-  await FileSystem.makeDirectoryAsync(PDF_CACHE_DIR, { intermediates: true });
-  const result = await FileSystem.createDownloadResumable(url, tempUri, {}, ({ totalBytesWritten, totalBytesExpectedToWrite }) => {
-    if (totalBytesExpectedToWrite > 0) onProgress(Math.round((totalBytesWritten / totalBytesExpectedToWrite) * 100));
-  }).downloadAsync();
-
-  if (result?.status !== 200) {
-    await FileSystem.deleteAsync(tempUri, { idempotent: true });
-    throw new Error(`PDF download failed with status ${result?.status}`);
-  }
-  await FileSystem.moveAsync({ from: tempUri, to: fileUri });
-}
 
 export function useEbookReader({ bookId }: { bookId: string | undefined }) {
   const router = useRouter();
@@ -101,15 +83,16 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
           localUpdatedAt.current = localProgress.updatedAt ?? 0;
         }
 
-        const fileUri = pdfPath(bookId);
+        const fileUri = ebookPath(bookId);
         const fileInfo = await FileSystem.getInfoAsync(fileUri);
         const pdfExists = fileInfo.exists && (fileInfo.size ?? 0) > MIN_VALID_FILE_SIZE;
         const cachedUrl = await getCachedSignedUrl(bookId);
+        const downloaded = await getDownloadedBook(bookId);
 
-        // Recently opened and on disk: open now, refresh details and progress in the background
-        if (cachedUrl && pdfExists) {
+        // Downloaded by this account or opened in the last hour: open from disk, even offline, and refresh in the background
+        if ((downloaded || cachedUrl) && pdfExists) {
           if (cancelled) return;
-          setBook({ id: bookId, title: '', author: '', masterUrl: cachedUrl, hasAccess: true });
+          setBook(downloaded ? toBookInfo(downloaded, cachedUrl) : { id: bookId, title: '', author: '', masterUrl: cachedUrl, hasAccess: true });
           setLocalPdfUri(fileUri);
           setStatus('ready');
           fetchBookDetail(bookId).then((result) => {
@@ -145,10 +128,12 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
         if (!pdfExists) {
           setDownloadPercent(0);
           setStatus('downloading');
-          await downloadPdf(bookData.master, fileUri, (percent) => !cancelled && setDownloadPercent(percent));
+          await downloadFile(bookData.master, fileUri, (percent) => !cancelled && setDownloadPercent(percent));
         }
 
+        // A download that ends after the reader closed, or after logout, must not save the record
         if (cancelled) return;
+        await saveDownloadedBook(bookData);
         setLocalPdfUri(fileUri);
         setStatus('ready');
       } catch (err) {
@@ -203,7 +188,7 @@ export function useEbookReader({ bookId }: { bookId: string | undefined }) {
     (error: object) => {
       console.error('[useEbookReader] PDF error:', error);
       if (bookId) {
-        FileSystem.deleteAsync(pdfPath(bookId), { idempotent: true });
+        FileSystem.deleteAsync(ebookPath(bookId), { idempotent: true });
         clearCachedSignedUrl(bookId);
       }
       setStatus('error');

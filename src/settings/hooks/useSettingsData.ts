@@ -11,7 +11,6 @@ import { useUnregisterPushTokenMutation } from '@/src/store/api/pushTokenApi';
 import { useAppSelector } from '@/src/store/hooks';
 import { selectCurrentUser } from '@/src/store/selectors/userSelectors';
 import { logOut } from '@/src/store/slices/authSlice';
-import { clearPushToken } from '@/src/store/slices/pushTokenSlice';
 import { persistor } from '@/src/store';
 import { useNotificationSettings } from '@/src/notifications';
 import type { SettingsSection } from '../types/settings.types';
@@ -49,7 +48,6 @@ export const useSettingsData = () => {
     });
     
     dispatch(logOut());
-    dispatch(clearPushToken());
     persistor.purge();
     router.push('/(public)/login' as Href);
   }, [dispatch, router, unregisterPushToken]);

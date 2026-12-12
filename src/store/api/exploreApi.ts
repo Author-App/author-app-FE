@@ -1,5 +1,6 @@
 import { createApi } from '@reduxjs/toolkit/query/react';
-import { baseQueryWithReauth } from './baseQuery';
+import { baseQueryWithRetry } from './baseQuery';
+import { PERSISTED_KEEP_SEC, REFETCH_AFTER_SEC, rehydrateApiCache } from '../apiCache';
 import type { ApiResponse } from '@/src/types/api/common.types';
 import type { RootState } from '@/src/store';
 import type {
@@ -18,7 +19,10 @@ import type {
 
 export const exploreApi = createApi({
   reducerPath: 'exploreApi',
-  baseQuery: baseQueryWithReauth,
+  baseQuery: baseQueryWithRetry,
+  refetchOnReconnect: true,
+  refetchOnMountOrArgChange: REFETCH_AFTER_SEC,
+  extractRehydrationInfo: rehydrateApiCache,
   tagTypes: ['Articles', 'Events', 'Communities'],
 
   endpoints: (builder) => ({
@@ -33,8 +37,7 @@ export const exploreApi = createApi({
         params: params ?? undefined,
       }),
       providesTags: ['Articles'],
-      // Cache article list for 5 minutes
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**
@@ -47,8 +50,7 @@ export const exploreApi = createApi({
         method: 'GET',
       }),
       providesTags: (result, error, id) => [{ type: 'Articles', id }],
-      // Cache article details for 10 minutes
-      keepUnusedDataFor: 600,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**
@@ -62,8 +64,7 @@ export const exploreApi = createApi({
         params: params ?? undefined,
       }),
       providesTags: ['Events'],
-      // Cache events list for 5 minutes
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**
@@ -76,8 +77,7 @@ export const exploreApi = createApi({
         method: 'GET',
       }),
       providesTags: (result, error, id) => [{ type: 'Events', id }],
-      // Cache event details for 10 minutes
-      keepUnusedDataFor: 600,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**
@@ -91,8 +91,7 @@ export const exploreApi = createApi({
         params: params ?? undefined,
       }),
       providesTags: ['Communities'],
-      // Cache communities list for 5 minutes
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: PERSISTED_KEEP_SEC,
     }),
 
     /**

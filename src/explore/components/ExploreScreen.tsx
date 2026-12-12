@@ -183,7 +183,7 @@ const ExploreScreen: React.FC = () => {
       );
     }
 
-    if (isError) {
+    if (isError && items.length === 0) {
       return <UScreenError message={errorMessage} onRetry={refetch} pb={clearance}/>;
     }
 

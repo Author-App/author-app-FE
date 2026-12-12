@@ -12,6 +12,7 @@ import UScreenError from '@/src/components/core/feedback/UScreenError';
 import { AudioSkeleton, useAudioPlayer } from '@/src/components/core/audio';
 import { usePodcastDetail } from '../hooks/usePodcastDetail';
 import { useSaveMediaProgress } from '@/src/hooks/useSaveMediaProgress';
+import { AUTHOR_PROFILE } from '@/src/profile/data/authorData';
 import PodcastCompact from './layouts/PodcastCompact';
 import PodcastExpanded, { PodcastExpandedSkeleton } from './layouts/PodcastExpanded';
 
@@ -20,7 +21,7 @@ export function PodcastDetailScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { size, side } = useLayoutClass();
 
-  const { podcast, relatedPodcasts, formattedDuration, isLoading, isError, refetch } = usePodcastDetail(podcastId);
+  const { podcast, relatedPodcasts, formattedDuration, isLoading, refetch } = usePodcastDetail(podcastId);
 
   const initialPosition = (podcast?.progress?.currentPositionSec ?? 0) * 1000;
 
@@ -32,6 +33,7 @@ export function PodcastDetailScreen() {
     autoPlay: true,
     initialPosition,
     onProgressUpdate: handleProgressUpdate,
+    lockScreen: podcast && { title: podcast.name, artist: AUTHOR_PROFILE.name, artworkUrl: podcast.thumbnail },
   });
 
   const backButton = (
@@ -58,7 +60,7 @@ export function PodcastDetailScreen() {
     );
   }
 
-  if (isError || !podcast) {
+  if (!podcast) {
     return (
       <UScreenLayout pt={top} pb={bottom}>
         {backButton}

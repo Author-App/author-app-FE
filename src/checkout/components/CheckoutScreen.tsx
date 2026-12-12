@@ -122,6 +122,7 @@ const CheckoutScreen = ({ bookId }: { bookId: string }) => {
     quoteError,
     isCreatingOrder,
     handlePlaceOrder,
+    isOnline,
     canPay,
     refs,
   } = useCheckoutForm({ bookId, onSuccess: handleSuccess, onError: handleError });
@@ -179,11 +180,13 @@ const CheckoutScreen = ({ bookId }: { bookId: string }) => {
   const currency = quote?.currency ?? book.currency;
   const subtotal = price * quantity;
   const total = quote ? quote.amountCents / 100 : subtotal + SHIPPING_CONFIG.flatRate;
-  const payLabel = isQuoting
-    ? 'Calculating...'
-    : canPay
-      ? `Pay ${formatPrice(total, currency)}`
-      : 'Enter shipping details';
+  const payLabel = !isOnline
+    ? "You're offline"
+    : isQuoting
+      ? 'Calculating...'
+      : canPay
+        ? `Pay ${formatPrice(total, currency)}`
+        : 'Enter shipping details';
 
   const bookCard = (
     <XStack p={14} gap={14} br={20} bg="$glass" borderWidth={1} borderColor="$glassBorder">
