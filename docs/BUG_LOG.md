@@ -728,6 +728,22 @@ _Covered by `UScreenError.test.tsx`. Seen on the simulator before the fix. (fix 
 - **Say it.** "The error card is shared, so I put the offline check in the card, not in each screen. Every error screen now tells the user the real reason."
 - **Term.** Single source of truth. Fix at the shared component.
 
+### 6.23 An offline start reported the push token as an error
+
+- **Symptom.** Opening the 1.4.0 preview build with Wi-Fi off sent `Error encountered while fetching Expo token: ... The Internet connection appears to be offline` to Sentry, tagged `notification_error`. It arrived only after Wi-Fi came back, because Sentry holds events on the phone while offline. Nothing broke for the user.
+- **Cause.** With notifications allowed, every start fetches the Expo push token from `exp.host`. That is Expo's server, not our API, so it never passes `handleApiError`, which drops failed requests. A guard on RTK Query's `online` flag alone was not enough: the flag starts `true` and only changes on the first network event, after the fetch has already run.
+- **Fix.** The startup sync runs only when the flag is online and `getNetworkStateAsync()` does not say unreachable. It runs again when the flag turns online, so a start offline still syncs as soon as the network returns. _(not yet verified on device)_
+- **Say it.** "Our rule is that a dropped request is a breadcrumb, never an event. This call went to a third-party server, so it skipped the one place that rule lives. I made it wait for the network instead of catching the failure afterwards."
+- **Term.** Offline-first. Signal to noise.
+
+### 6.24 The push token was sent on every app open
+
+- **Symptom.** Every launch POSTed the push token to `/users/push-token`, though the token almost never changes.
+- **Cause.** The startup sync posted with no check against the last token sent. The token was also saved before the POST, and without `.unwrap()` a failed POST never threw, so the `catch` around it was dead code and a failed send looked like a success.
+- **Fix.** The token is saved only after the server accepts it, and the POST is skipped when the new token matches the saved one. A failed POST leaves nothing saved, so the next start tries again. Every logout clears the saved token in the logout listener (`resetCacheOnLogout`), because an expired session also logs out, and the next account on the phone must send it again. The duplicate clear in Settings was removed. _(not yet verified on device)_
+- **Say it.** "The saved token now means 'the server has this one for this account'. That's why it's saved after the POST succeeds and cleared on every logout, not just the Settings button."
+- **Term.** Idempotent sync. Dead catch on an unwrapped mutation.
+
 ## 7. Accessibility
 
 Found because RNTL queries by role and label. When the query failed, the app was not accessible.
