@@ -1,6 +1,6 @@
 # Lane 2, step 2: send the update testers have been running to EVERYONE.
 #
-# Republish copies the latest update on the "preview" branch to the "production" branch.
+# Republish copies the newest update group on the "preview" branch to the "production" branch.
 # It is the same JS bundle, byte for byte, not a rebuild, so store users get exactly
 # what was tested. Run it from Actions > EAS Promote > Run workflow.
 
@@ -48,8 +48,10 @@ jobs:
 
       - name: Promote
         run: |
+          # eas-cli only accepts --group in non-interactive mode, so pick the newest preview group
+          GROUP=$(eas update:list --branch preview --json --non-interactive | jq -r '.currentPage[0].group')
           eas update:republish \
-            --branch preview \
+            --group "$GROUP" \
             --destination-branch production \
             --platform ${{ inputs.platform }} \
             --message "Promoted from preview by ${{ github.actor }}" \
