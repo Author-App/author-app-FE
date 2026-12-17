@@ -893,6 +893,14 @@ _(not yet verified on device)_
 - **Say it.** "A spring overshoots unless it is critically damped, and over a long distance the overshoot is visible. For a status message I used a short timed fade, which arrives and stops."
 - **Term.** Spring damping and overshoot. Layout animations (entering, exiting).
 
+### 8.7 Tapping an e-book banner on Home did nothing
+
+- **Symptom.** The home banner for an e-book showed, but a tap did nothing. Article and audiobook banners worked.
+- **Cause.** The backend sends `type: 'ebook'`. The app's banner type and tap `switch` had `'book'` and `'event'`, values the backend never sends, so `'ebook'` fell through. The `useHomeData` tests used `type: 'book'` as well, so they matched the app instead of the server and stayed green.
+- **Fix.** `'ebook'` opens the book screen, `'video'` (new, for trailers) opens the video screen, and the dead `'event'` case is gone. Banner fixtures use the server's real types. Two `HomeScreen` tests, each caught by one mutation. _(not yet verified on device)_
+- **Say it.** "The client and the server disagreed on one string. My fixtures copied the client's version, so the tests proved the code matched itself, not the API. A fixture has to come from what the server really sends."
+- **Term.** Contract drift. Fixture fidelity.
+
 ---
 
 ## 9. CI/CD
@@ -1047,6 +1055,38 @@ _(not yet verified on device)_
 - **Fix.** `initSentry` returns early when `Device.isDevice` is false. Native events like hangs never pass through JS `beforeSend`, so the filter has to stop Sentry from starting, not drop events afterwards. _(not yet verified on device)_
 - **Say it.** "The alerts came from our own test robot. Every event said simulator, and the times matched the nightly E2E run. I stopped Sentry from starting on a simulator, because a native hang is reported by the native SDK and never reaches the JS filter."
 - **Term.** App hang detection (watchdog). Test traffic in production monitoring.
+
+## 12. Backend (author-app-BE)
+
+### 12.1 Email verification crashed with a 500 since July
+
+- **Symptom.** Opening the verify-email link, and Google or Facebook sign-in for a user whose email was not yet verified, failed with a 500.
+- **Cause.** Commit `d4ad9ac` removed `updateUser` from an import in `auth.service.ts` but left four calls to it. The build uses Babel, which strips types without checking them, so it shipped. At runtime the call threw `ReferenceError`. `tsc` had reported it all along, but typecheck already had about 50 other errors and nothing ran it.
+- **Fix.** Restored the import (branch `fix/verify-email-update-user`). Cleared every typecheck error so a new one stands out. _(not yet verified against the deployed backend)_
+- **Say it.** "A refactor removed an import and the build still passed, because Babel compiles TypeScript without checking types. The type checker caught it, but it was already red with fifty old errors, so one more was invisible. A check that is always red is the same as no check."
+- **Term.** Type erasure (transpile only). Broken windows.
+
+### 12.2 Every backend Jest suite failed to load
+
+- **Symptom.** 19 of 21 suites: `SyntaxError: Cannot use import statement outside a module`.
+- **Cause.** Two things. Jest `projects` do not inherit top-level options, so the `unit` and `e2e` projects had no `ts-jest` transform and no `@/` alias. And `chalk` 5 is ESM only: Node 22 can `require()` it in production, but Jest's module loader cannot.
+- **Fix.** One `shared` object spread into each project; `babel-jest` transforms `chalk` only. Twelve suites written against an old API are skipped in `testPathIgnorePatterns`, listed by name, until rewritten. Unit: 7 suites, 50 tests, green.
+- **Say it.** "The tests had never run since the projects split, because each Jest project is its own config. Once they ran, twelve were testing functions that no longer exist, so I skipped them by name instead of pretending they pass."
+- **Term.** Jest projects. ESM vs CommonJS.
+
+### 12.3 Custom Zod messages never showed
+
+- **Symptom.** The contact form said "Invalid input: expected string, received undefined" instead of "Name is required". Same for the bug-report status.
+- **Cause.** Zod 4 removed `required_error` and `errorMap`. Passing them is not an error at runtime; they are silently ignored.
+- **Fix.** `error:` and `message:`, the Zod 4 forms.
+- **Term.** Breaking change in a major version.
+
+### 12.4 One user could review the same book many times
+
+- **Symptom.** Nothing stopped a second review of the same book from the same user.
+- **Cause.** The check was commented out, but the query feeding it still ran on every review.
+- **Fix.** Check restored (product decision: one review per user per book). A second one gets `400 "You have already reviewed this book"`. No test covers the duplicate case yet.
+- **Term.** Uniqueness rule in the service layer.
 
 ---
 

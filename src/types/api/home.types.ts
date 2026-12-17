@@ -21,7 +21,7 @@ export interface HomeBanner {
  */
 export interface HeroBanner {
   id: string;
-  type: 'book' | 'audiobook' | 'paperback' | 'hardcover' | 'article' | 'event';
+  type: 'ebook' | 'audiobook' | 'paperback' | 'hardcover' | 'article' | 'video';
   resourceId: string;
   title: string;
   tagline?: string;

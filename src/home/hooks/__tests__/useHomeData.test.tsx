@@ -50,7 +50,7 @@ describe('useHomeData', () => {
     const { release } = mockFetchJson(
       buildHomeFeed({
         banners: [
-          { id: 'h1', type: 'book', resourceId: 'b1', title: 'Second', displayOrder: 2, cover: 'two.jpg' },
+          { id: 'h1', type: 'ebook', resourceId: 'b1', title: 'Second', displayOrder: 2, cover: 'two.jpg' },
           { id: 'h2', type: 'article', resourceId: 'a1', title: 'First', displayOrder: 1, cover: 'one.jpg' },
         ],
       })
@@ -64,7 +64,7 @@ describe('useHomeData', () => {
     expect(first.type).toBe('banner');
     expect(first.data).toEqual([
       expect.objectContaining({ id: 'h2', title: 'First', label: 'Article' }),
-      expect.objectContaining({ id: 'h1', title: 'Second', label: 'Book' }),
+      expect.objectContaining({ id: 'h1', title: 'Second', label: 'Ebook' }),
     ]);
   });
 
@@ -72,8 +72,8 @@ describe('useHomeData', () => {
     const { release } = mockFetchJson(
       buildHomeFeed({
         banners: [
-          { id: 'h1', type: 'book', resourceId: 'b1', title: 'Has cover', cover: 'one.jpg' },
-          { id: 'h2', type: 'book', resourceId: 'b2', title: 'No cover' },
+          { id: 'h1', type: 'ebook', resourceId: 'b1', title: 'Has cover', cover: 'one.jpg' },
+          { id: 'h2', type: 'ebook', resourceId: 'b2', title: 'No cover' },
         ],
       })
     );
