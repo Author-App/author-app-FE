@@ -12,7 +12,7 @@ export type {
   HeroBanner,
 } from '@/src/types/api/home.types';
 
-export type BannerType = 'book' | 'audiobook' | 'event' | 'article' | 'paperback' | 'hardcover';
+export type BannerType = 'book' | 'ebook' | 'audiobook' | 'paperback' | 'hardcover' | 'article' | 'video';
 
 export interface BannerItem {
   id: string;

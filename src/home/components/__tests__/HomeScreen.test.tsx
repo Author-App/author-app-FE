@@ -129,6 +129,10 @@ describe('HomeScreen', () => {
         buildHomeFeed({
           trendingBooks: [{ id: 'b1', title: 'Dune', price: 9.99, currency: 'USD' }],
           articles: [{ id: 'a1', title: 'On Writing' }],
+          banners: [
+            { id: 'h1', type: 'ebook', resourceId: 'b2', title: 'Dune Messiah', cover: 'messiah.jpg' },
+            { id: 'h2', type: 'video', resourceId: 'v1', title: 'New trailer', cover: 'trailer.jpg' },
+          ],
         })
       );
       renderHome(store);
@@ -150,6 +154,22 @@ describe('HomeScreen', () => {
       fireEvent.press(screen.getByText('On Writing'));
 
       expect(mockPush).toHaveBeenCalledWith('/(app)/article/a1');
+    });
+
+    it('opens the book from an e-book banner', async () => {
+      await renderLoadedFeed();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Ebook: Dune Messiah' }));
+
+      expect(mockPush).toHaveBeenCalledWith('/(app)/book/b2');
+    });
+
+    it('opens the video from a video banner', async () => {
+      await renderLoadedFeed();
+
+      fireEvent.press(screen.getByRole('button', { name: 'Video: New trailer' }));
+
+      expect(mockPush).toHaveBeenCalledWith('/(app)/video/v1');
     });
   });
 

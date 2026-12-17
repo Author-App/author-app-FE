@@ -15,7 +15,7 @@ const TYPE_FILES = [
   'src/types/api/user.types.ts',
 ];
 
-const LOCK = { version: 1, hash: 'cf443983268a2f60111c0f17bc48dea74986ba47befa521a5edae7df6f607f25' };
+const LOCK = { version: 1, hash: '01c86d38778377bdce134c0bf863503ff7e9672db22c63f9ad3dd22985565809' };
 
 const hashTypeFiles = () => {
   const hash = createHash('sha256');

@@ -47,6 +47,7 @@ const HomeScreen: React.FC = () => {
     const id = item.resourceId || item.id.split('-').pop();
     switch (item.type) {
       case 'book':
+      case 'ebook':
       case 'audiobook':
       case 'paperback':
       case 'hardcover':
@@ -55,8 +56,8 @@ const HomeScreen: React.FC = () => {
       case 'article':
         router.push(`/(app)/article/${id}` as Href);
         break;
-      case 'event':
-        router.push(`/(app)/events/${id}` as Href);
+      case 'video':
+        router.push(`/(app)/video/${id}` as Href);
         break;
     }
   }, []);
