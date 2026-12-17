@@ -138,7 +138,7 @@ Do not re-argue these.
 
 **Stack:** Expo SDK 57, React Native 0.86, React 19.2, Reanimated 4.5, RNTL 13.3, pnpm, Redux Toolkit with RTK Query, Expo Router, Tamagui, Stripe, Sentry.
 
-**Tests that exist:** 39 Jest suites, 304 tests, plus 1 Detox E2E test on a separate runner.
+**Tests that exist:** 39 Jest suites, 306 tests, plus 1 Detox E2E test on a separate runner.
 
 | File | Kind | State |
 |---|---|---|
@@ -154,7 +154,7 @@ Do not re-argue these.
 | `src/components/core/inputs/__tests__/uSearchbar.test.tsx` | component | Good. `changeText`, clear button, disabled. |
 | `src/store/selectors/__tests__/homeSelectors.test.ts` | unit, real store | Good. Seeds the RTK Query cache. |
 | `src/home/hooks/__tests__/useHomeData.test.tsx` | hook, async | Good. Real store, only `fetch` faked. |
-| `src/home/components/__tests__/HomeScreen.test.tsx` | integration | Good. Whole screen, real store, only `fetch` and `expo-router` faked. Covers loading, error, retry, stale-feed-on-failed-refresh (with the Retry toast: the real `ToastHost` is rendered next to the screen and the toast is found by its text), and navigation. On an iPad (1024): only full rows of covers, at most two rows, and every "See all" opens its list. Calls `cleanup()` before `resetApiState`, or Jest never exits. |
+| `src/home/components/__tests__/HomeScreen.test.tsx` | integration | Good. Whole screen, real store, only `fetch` and `expo-router` faked. Covers loading, error, retry, stale-feed-on-failed-refresh (with the Retry toast: the real `ToastHost` is rendered next to the screen and the toast is found by its text), and navigation, including an e-book banner to the book and a video banner to the video. On an iPad (1024): only full rows of covers, at most two rows, and every "See all" opens its list. Calls `cleanup()` before `resetApiState`, or Jest never exits. |
 | `src/auth/login/components/__tests__/LoginScreen.test.tsx` | integration | Good. Whole login flow: validation, payload, navigation, toasts, failure keeping the form. Fakes `fetch`, `expo-router` and `expo-application`. Renders the real `ToastHost` and reads toasts by text. |
 | `src/navigations/__tests__/bottomNavbar.test.tsx` | component | Good. Label only on the active tab, `selected` state, tab press navigates, re-tap resets every tab (product decision). On an iPad every label shows. Fakes React Navigation's `state` and `navigation` props; mocks `@expo/vector-icons` locally to stop async font `act()` warnings. |
 | `src/hooks/__tests__/usePrintCheckout.test.tsx` | hook, money path | Good. Real store, only `fetch` and Stripe faked. Holds one quote request to land it after a newer one (stale response ignored, order sent with the newest amount), a failed quote leaves nothing payable, Lulu field errors, server messages from RTK errors. A closed or failed sheet asks Stripe (`retrievePaymentIntent` faked): not charged is silent, charged or `Processing` confirms, unknown warns "don't pay again". With fake timers: polling until paid, Pay busy between polls, and a charged card whose confirmation times out still leaves checkout. Mutation-checked. |
