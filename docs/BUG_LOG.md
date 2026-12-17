@@ -966,6 +966,16 @@ _(not yet verified in CI)_
 - **Say it.** "Each fix revealed the next step, because the test had never got past one line. The last two problems were an optional system alert that blocked instead of failing, and a CI simulator so slow that my timeouts were tuned for my laptop, not for CI. Reading the failure screenshot was the turning point: one showed Home, logged in, so the app was fine and the test was wrong."
 - **Term.** Optional UI in E2E. Environment-dependent timeouts. Secrets in CI artifacts.
 
+### 9.9 Three backend merges took production down
+
+_(fix not yet run on the real server)_
+
+- **Symptom.** On 17 Dec, after three backend PRs were merged within three minutes, every API route returned `502 Bad Gateway` from nginx. The app said "something went wrong", the admin login showed a CORS error, and Sentry was empty.
+- **Cause.** Each push to `main` started its own deploy on the same EC2, with no `concurrency` group (the backend's version of 9.1). Each deploy deletes `node_modules` and `dist`, then rebuilds, so parallel runs break each other. `deploy.sh` stopped the old server with `pm2 delete` before building and had no `set -e`, so any failed step left nothing running. The health check printed "failed" and the job still passed. The CORS error was the same outage: a 502 page from nginx has no `Access-Control-Allow-Origin`. Sentry was empty because a server that never starts cannot report. The cause is likely, not confirmed: there was no access to the deploy log or the server.
+- **Fix.** Restored by re-running the deploy once, on its own, at 14:05. Then, on branch `fix/safe-deploy` in the backend: a `concurrency` group per environment, build before `pm2 delete`, `set -e` after the nvm checks, and a health check that retries 10 times and then fails the job. Checked with fake `git`, `npm` and `pm2`: a failed build exits 1 and never touches pm2.
+- **Say it.** "The code was fine; the deploy was not. Three merges started three deploys on one server, and the script stopped the old server before building the new one, so any failure meant an outage. The browser called it a CORS error, but a 502 from the proxy has no CORS headers. I restored service first by redeploying once, then made deploys run one at a time, keep the old server until the new build succeeds, and fail loudly on a bad health check."
+- **Term.** Race condition in deploys. Restore before debug. A CORS error that is really a 502.
+
 ---
 
 ## 10. Toolchain upgrades (Xcode 27, Expo SDK 55)
