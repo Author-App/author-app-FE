@@ -1012,6 +1012,14 @@ _(checked on the simulator, not yet on device)_
 - **Say it.** "A config migration kept the same keys but changed what the default meant. I compared the generated native file before and after, instead of trusting that the config looked the same."
 - **Term.** Launch screen. Config plugin defaults.
 
+### 10.6 Tapping a tab crashed on Expo SDK 58
+
+- **Symptom.** The SDK 58 Release build launched, then crashed on the first tab tap. The tab bar test stayed green.
+- **Cause.** Expo Router 58 ships its own bottom tabs. A custom `tabBar` no longer gets `navigation`, only `state`, `descriptors`, `emitter` and `navigateToTab(routeKey)`, so `navigation.navigate` was undefined. The test passed because its fake still handed in the old `navigation` object, behind an `as unknown as BottomTabBarProps` cast that hid the change. `initialRouteName` also left `Tabs`.
+- **Fix.** A tap calls `navigateToTab(route.key)`. Re-tapping the active tab still resets every tab, through `descriptors[route.key].navigation.reset`, which is typed. `initialRouteName` moved to `unstable_settings` in the tabs layout. The test fake now passes the new props. _(not yet verified on device)_
+- **Say it.** "The test faked a library's props, and a cast told TypeScript to trust the fake. When the library changed its props, the compiler could not warn me and the test kept passing against an API that no longer existed."
+- **Term.** Contract drift. A fake that outlives the contract it copies.
+
 ## 11. Monitoring (Sentry)
 
 ### 11.1 Every event arrived twice

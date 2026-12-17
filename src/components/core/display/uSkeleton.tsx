@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { DimensionValue } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -11,8 +10,8 @@ import { View, ViewProps } from 'tamagui';
 
 interface USkeletonProps extends ViewProps {
   colors?: [string, string, string];
-  height?: DimensionValue;
-  width?: DimensionValue;
+  height?: ViewProps['height'];
+  width?: ViewProps['width'];
   radius?: number;
 }
 

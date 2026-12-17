@@ -2,7 +2,7 @@
   "expo": {
     "name": "stanley-paden",
     "slug": "stanley-paden-staging",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "platforms": [
       "ios",
       "android"
@@ -65,11 +65,11 @@
           "uploadSourceMaps": true
         }
       ],
-      "@sentry/react-native",
       "expo-secure-store",
       "expo-asset",
       "expo-video",
       "./plugins/withPodsDeploymentTarget",
+      "./plugins/withStripeCocoaPods",
       "expo-image",
       [
         "expo-splash-screen",
@@ -80,7 +80,8 @@
           "backgroundColor": "#020103"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true

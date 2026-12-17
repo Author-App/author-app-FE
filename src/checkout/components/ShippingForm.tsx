@@ -1,5 +1,5 @@
 import React, { memo, RefObject, useState } from 'react';
-import { TextInput, ScrollView } from 'react-native';
+import { ScrollView, type TextInputInstance } from 'react-native';
 import { XStack, YStack, getTokenValue } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -14,14 +14,14 @@ interface ShippingFormProps {
   touchField: (field: keyof ShippingAddress) => void;
   getFieldError: (field: keyof ShippingAddress) => string | undefined;
   refs: {
-    lastNameRef: RefObject<TextInput | null>;
-    street1Ref: RefObject<TextInput | null>;
-    street2Ref: RefObject<TextInput | null>;
-    cityRef: RefObject<TextInput | null>;
-    stateRef: RefObject<TextInput | null>;
-    postcodeRef: RefObject<TextInput | null>;
-    phoneRef: RefObject<TextInput | null>;
-    emailRef: RefObject<TextInput | null>;
+    lastNameRef: RefObject<TextInputInstance | null>;
+    street1Ref: RefObject<TextInputInstance | null>;
+    street2Ref: RefObject<TextInputInstance | null>;
+    cityRef: RefObject<TextInputInstance | null>;
+    stateRef: RefObject<TextInputInstance | null>;
+    postcodeRef: RefObject<TextInputInstance | null>;
+    phoneRef: RefObject<TextInputInstance | null>;
+    emailRef: RefObject<TextInputInstance | null>;
   };
 }
 

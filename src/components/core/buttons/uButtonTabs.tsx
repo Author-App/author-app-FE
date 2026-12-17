@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useRef } from 'react';
-import { ScrollView, LayoutChangeEvent, Dimensions } from 'react-native';
+import { ScrollView, LayoutChangeEvent, Dimensions, type ScrollViewInstance } from 'react-native';
 import { XStack, getTokenValue } from 'tamagui';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
@@ -113,7 +113,7 @@ const UButtonTabs = <T extends string = string>({
   gap = 8,
   inset = 16,
 }: UButtonTabsProps<T>) => {
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const tabPositions = useRef<Record<string, { x: number; width: number }>>({});
   const scrollViewWidth = useRef(SCREEN_WIDTH);
 

@@ -2,7 +2,7 @@ import { NeonButton } from '@/src/components/core/buttons/neonButton';
 import UAnimatedView from '@/src/components/core/animated/UAnimatedView';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, memo, useRef } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { YStack, getTokenValue, useMedia } from 'tamagui';
@@ -58,7 +58,7 @@ const OnboardingScreen = memo(() => {
   const fitScale = Math.min(1, (screenWidth - GUTTER * 2) / wordmarkWidth);
   // Left edge of Login's wordmark: the gutter, plus the margin of its centered column
   const loginWordmarkX = GUTTER + Math.max(0, (screenWidth - GUTTER * 2 - FORM_WIDTH) / 2);
-  const wordmarkRef = useRef<View>(null);
+  const wordmarkRef = useRef<ViewInstance>(null);
   const accentColors = [getTokenValue('$glowPurple', 'color'), getTokenValue('$glowCyan', 'color')] as const;
 
   // Animation progress (0 = in place, 1 = at Login's wordmark position)
